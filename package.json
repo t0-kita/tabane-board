@@ -1,0 +1,18 @@
+{
+  "name": "tabane-board",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "test": "node --test engine.test.js plc/plc.test.js",
+    "build": "node build.js",
+    "start": "node plc/ready.js && node plc/serve.js"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
+  }
+}

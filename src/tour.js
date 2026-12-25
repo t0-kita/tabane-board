@@ -51,9 +51,9 @@ export const tourAct = {
     closeDlg('intro');
     go('board');
     emit();
-    // 初めての人は、もともと見本を見ているので、時計が動いていたときだけ知らせる
+    // 初めての人は、もともと見本を見ているので、時計の表示が変わるときだけ知らせる
     if (keep) toast(`見本の工場に切り替えました。時計も見本の時刻（${hm(app.st.now)}）です。体験が終わると、元のデータに戻ります`, false);
-    else if (was.now !== app.st.now || was.date !== app.st.date) toast(`見本の時計を、始まりの時刻（${hm(app.st.now)}）に戻しました`, false);
+    else if (hm(was.now) !== hm(app.st.now) || was.date !== app.st.date) toast(`見本の時計を、始まりの時刻（${hm(app.st.now)}）に戻しました`, false);
   },
   more: () => {
     app.tour.on = true;

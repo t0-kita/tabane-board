@@ -26,7 +26,7 @@ function Body({ job, tag }) {
       {s.note && <p>納品書 <b>{s.note.no}</b>、{md(s.shippedOn)} 出荷{s.note.client && `、${s.note.client} 様`}</p>}
       <h3>{tag || E.tagNo(job)} {job.part}</h3>
       <p className="sub">{nS(s)}、{spec(job)}、{num(job.count)}本{n > 1 && `（${n}束）`}{job.rev && <>。改訂{job.rev}で内容を直した加工です。<button type="button" className="lk" onClick={() => leave('revise')}>設計変更を見る</button></>}</p>
-      {of > 1 && <p>{tag ? `${+tag.split('-')[1]}束目を含む加工（全部で${of}束）の記録です。` : `${of}束をまとめた記録です。`}<b>束ごとには分けていません。</b></p>}
+      {of > 1 && (job.issued || t.steps.some(x => x.from)) && <p>{tag ? `${+tag.split('-')[1]}束目を含む加工（全部で${of}束）の記録です。` : `${of}束をまとめた記録です。`}<b>束ごとには分けていません。</b></p>}
       <h3>使った材料{t.mats.length > 0 && <span className="est">{t.own ? '人が入力' : '推定'}</span>}</h3>
       {t.mats.length ? <>
         <ul className="ll trl">

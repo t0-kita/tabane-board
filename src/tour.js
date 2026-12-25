@@ -3,7 +3,7 @@
 import { go } from './actions.js';
 import { E } from './lib/engine.js';
 import { siteJobs, nS, mc, machineId, mt, matKey } from './lib/factory.js';
-import { hm, num, mins, today } from './lib/format.js';
+import { hm, md, num, mins, today } from './lib/format.js';
 import { app, saveSt, closeDlg, emit, set, toast } from './store.js';
 
 export const SITE = 's1'; // 続きで出荷する現場（見本の、一番早い出荷）
@@ -44,12 +44,16 @@ export const tourAct = {
   // 見本に差し替えて始める。元のデータは預かり、終わったら戻す
   start: () => {
     if (app.plc) return;
-    app.tour = { keep: app.fresh ? null : app.st, speed: app.speed };
+    const was = app.st, keep = app.fresh ? null : was;
+    app.tour = { keep, speed: app.speed };
     Object.assign(app, { fresh: false, st: E.sample(today()), undo: null, speed: 0, machine: 'a1', toast: null });
     saveSt();
     closeDlg('intro');
     go('board');
     emit();
+    // 初めての人は、もともと見本を見ているので、時計が動いていたときだけ知らせる
+    if (keep) toast(`見本の工場に切り替えました。時計も見本の時刻（${hm(app.st.now)}）です。体験が終わると、元のデータに戻ります`, false);
+    else if (was.now !== app.st.now || was.date !== app.st.date) toast(`見本の時計を、始まりの時刻（${hm(app.st.now)}）に戻しました`, false);
   },
   more: () => {
     app.tour.on = true;
@@ -70,7 +74,7 @@ export const tourAct = {
     Object.assign(app, { tour: null, speed, undo: null });
     if (keep) {
       app.st = keep;
-      toast('体験を終わり、元のデータに戻しました', false);
+      toast(`体験を終わり、元のデータと時計（${md(keep.date)} ${hm(keep.now)}）に戻しました`, false);
     } else if (!view) toast(`体験を終わりました。${speed ? '見本の時計が、また動き始めます' : '見本の時計は止まっています'}`, false);
     saveSt();
     emit();

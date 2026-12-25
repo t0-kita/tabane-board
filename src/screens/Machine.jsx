@@ -24,7 +24,7 @@ function Next({ m }) {
   );
 }
 export default function Machine() {
-  const { st, asking, plc, ro } = useApp();
+  const { st, asking, plc, ro } = useApp(), [gap, setGap] = useState({}); // gap：再開したあと、行の上に空ける高さ
   const list = shown(),
     mid = machineId(),
     m = mc(mid),
@@ -36,6 +36,15 @@ export default function Machine() {
     man = plc === 'ok' && m.man && j && !m.stop, // PLCから本数を読めない
     chk = !m.stop && m.status !== 'lost' && j && st.first.on && step.set?.chk && !step.first && (plc ? step.done < j.count : E.waitFirst(st, m)), // 初品の確認
     left = j && E.capOf(j, step) - step.done;
+  // 再開すると見出しの行数などが変わり、下のボタンが上がってくる。二度押しで別のボタンを押さないように、押した行を画面の同じ位置に留める
+  const resume = e => {
+    const row = e.currentTarget.parentNode, y = row.getBoundingClientRect().top;
+    flushSync(() => act.resume());
+    if (!row.isConnected) return;
+    const up = () => y - row.getBoundingClientRect().top;
+    scrollBy(0, -up());
+    if (up() > 1) setGap({ mid, n: up() }); // 画面が一番上で、それ以上は送れないとき
+  };
   const mhead = (
     <>
       <div className="pick" role="group" aria-label="機械">
@@ -79,7 +88,7 @@ export default function Machine() {
           {m.status === 'lost' ? null : <Next m={m} />}
         </p>
       )}
-      <div className="row" style={{ marginTop: 16 }}>
+      <div className="row" style={{ marginTop: 16 + (gap.mid === mid && !m.stop ? gap.n : 0) }}>
         {m.status === 'lost' ? (
           <p className="bad">この機械のPLCとつながっていません。本数は通信が戻ると追いつきます。</p>
         ) : only ? (
@@ -88,7 +97,7 @@ export default function Machine() {
           plc && m.stop.code >= E.PLC_ALARM ? (
             <p className="bad">機械側の異常です。安全を確かめて、機械の操作盤で復旧してください。</p>
           ) : (
-            <button className="go" data-tour="resume" onClick={() => act.resume()}>
+            <button className="go" data-tour="resume" onClick={resume}>
               加工を再開する
             </button>
           )

@@ -126,7 +126,7 @@ export function toast(msg, canUndo = true, next, bad = false) {
   const ok = !ng && /ました/.test(msg);
   clearTimeout(timer);
   if (!ng) timer = setTimeout(() => set({ toast: null }), 8000); // うまくいかなかった知らせは、✕を押すか次の知らせが出るまで残す
-  set({ toast: { msg, canUndo, next: app.tour ? null : next, tone: ng ? 'ng' : ok ? 'ok' : '' } });
+  set({ toast: { msg, canUndo, next: app.tour ? null : next, tone: ng ? 'ng' : ok ? 'ok' : '', at: Date.now() } });
 }
 
 // うまくいかなかった知らせ。文の形にたよらず赤くして、✕を押すまで残す

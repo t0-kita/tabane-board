@@ -100,7 +100,7 @@ class Safe extends Component {
 const Badge = ({ n, label }) => n > 0 && <i className="bdg" role="img" aria-label={`${label} ${n}`}>{n}</i>;
 
 function Header({ busy }) {
-  const { st } = useApp();
+  const { st, tour } = useApp();
   return (
     <header><div className="w">
       <div className="br">
@@ -109,7 +109,7 @@ function Header({ busy }) {
       </div>
       <a className="ab" href="#about">このアプリについて</a>
       <PlcState />
-      <span className="clock" id="clock">{md(st.date)}（{youbi(st.date)}）{hm(st.now)}{st.hours.off ? ' 休み' : st.now >= st.hours.close ? ' 終業' : ''}</span>
+      <span className="clock" id="clock">{tour && <i className="tnow">体験中</i>}{md(st.date)}（{youbi(st.date)}）{hm(st.now)}{st.hours.off ? ' 休み' : st.now >= st.hours.close ? ' 終業' : ''}</span>
       <button className="nd" inert={busy} onClick={() => act.nextDay()}>翌日に進む</button>
     </div></header>
   );
@@ -135,9 +135,10 @@ function Speed() {
 }
 function Toast() {
   const { toast: t } = useApp();
+  const press = f => () => { if (Date.now() - t.at > 500) f(); }; // 出た直後は受け付けない。画面の下のボタンを二度押ししたときに、元に戻してしまわないように
   return (
     <div id="toast" role="status" hidden={!t} className={t?.tone}>
-      {t && <><span>{t.msg}</span>{t.next && <button onClick={() => go(t.next[1])}>{t.next[0]}</button>}{t.canUndo && <button onClick={() => act.undo()}>元に戻す</button>}<button className="x" onClick={() => set({ toast: null })} aria-label="知らせを閉じる">✕</button></>}
+      {t && <><span>{t.msg}</span>{t.next && <button onClick={press(() => go(t.next[1]))}>{t.next[0]}</button>}{t.canUndo && <button onClick={press(() => act.undo())}>元に戻す</button>}<button className="x" onClick={() => set({ toast: null })} aria-label="知らせを閉じる">✕</button></>}
     </div>
   );
 }
@@ -150,7 +151,14 @@ function Tour() {
     // 画面と表の組み立てが終わってから合わせる
     const t = setTimeout(() => {
       const el = here && x.q && document.querySelector(x.q);
-      if (!el) return end || x.run ? scrollTo(0, 0) : undefined;
+      if (!el) {
+        if (!end && !x.run) return;
+        scrollTo(0, 0);
+        // 一番先にすることのボタンが下の知らせに隠れるときは、その分だけ送る。上の案内が隠れないところまで
+        const b = document.querySelector('#v-board .todo button, #v-board .todo a'), n = document.getElementById('toast');
+        if (b && n.offsetHeight) scrollBy(0, Math.max(0, Math.min(document.getElementById('tour').offsetTop, b.getBoundingClientRect().bottom + 12 - n.getBoundingClientRect().top)));
+        return;
+      }
       el.scrollIntoView({ block: 'center' }); // 横に動く表や小窓の中でも、見える所まで出す
       if (el.closest('dialog')) return;
       // 案内の帯の下に、画面の見出しも見えるようにする。両方は入らないときは、ボタンが下の知らせに隠れないところまで
@@ -163,7 +171,7 @@ function Tour() {
   return <>
     {x.q && <style>{`${x.q}{outline:4px solid var(--tag);outline-offset:3px;box-shadow:0 0 0 9px var(--tagink)}`}</style>}
     <div id="tour" role="region" aria-label="体験の案内" aria-live="polite"><div className="w">
-      <p><b>{!end && `${tour.on && x.of ? '続き ' : ''}${x.n}/3　`}{x.t}</b><br />{here ? x.s : '次の画面へ進んでください。'}</p>
+      <p><b>{!end && `${tour.on && x.of ? '続き ' : ''}${x.n}/3　`}{x.t}</b>{here ? x.s : '次の画面へ進んでください。'}</p>
       {x.ok && <ul className="tdone" aria-label="できたこと">{x.ok.map(t => <li key={t}>{t}</li>)}</ul>}
       <div className="row">
         {end && <><button className="go" onClick={() => tourAct.end('quote')}>見積で「受けてよいか」を試す</button><button onClick={() => tourAct.end('about')}>このアプリについて</button></>}

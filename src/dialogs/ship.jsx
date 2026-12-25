@@ -279,7 +279,7 @@ export function PayDialog({ no }) {
         {b.pays.length > 0 && <ul className="ll">{b.pays.map((x, i) => <li key={i}><div><b>{yenR(x.yen)}</b><br /><span className="sub">{md(x.d)}に入金{x.fee ? `、振込手数料 ${yenR(x.fee)}` : ''}{x.cut ? `、${x.why} ${yenR(x.cut)}` : ''}</span></div><button type="button" onClick={() => drop(i)} aria-label={`${md(x.d)}の入金の記録を消す`}>消す</button></li>)}</ul>}
         {left > 0 ? <>
           <div className="hrs"><label>入った金額（円）<input type="number" inputMode="numeric" min="1" value={f.yen} onChange={e => change({ yen: e.target.value })} /></label><label>入った日<input type="date" max={st.date} value={f.d} onChange={e => change({ d: e.target.value })} /></label></div>
-          {f.d && f.d < b.date && <p className="bad" role="status">請求日（{md(b.date)}）より前の日です。先に入ったお金として記録します。日付が合っているか確かめてください。</p>}
+          {f.d < b.date && f.d >= (b.made || b.date) && f.d <= st.date && <p className="pnote" role="status">請求日（{md(b.date)}）より前の日です。日付が合っていれば、<b>このまま記録できます</b>。</p>}
           {rest > 0 && <fieldset>
             <legend>足りない{yenR(rest)}は</legend>
             {['', ...E.PAY_GAP].map(g => { const no = g === E.PAY_GAP[0] && rest > E.FEE_MAX; return <label key={g} className="ck2"><input type="radio" name="payF" disabled={no} checked={gap === g} onChange={() => change({ gap: g })} /><span>{g ? `${g}${g === 'その他' ? 'の理由で' : 'として'}引かれた` : 'あとで入る'}{no && <span className="sub">（{num(E.FEE_MAX)}円まで）</span>}</span></label>; })}

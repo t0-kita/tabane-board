@@ -1498,6 +1498,45 @@ test('見積の判断：受けると、ほかの現場が遅れることも知�
   assert.deepEqual([r.late, r.hurt], [false, ['s3']]);
 });
 
+test('見積の判断：終わりを決めている待ちを1つ出す。夜や休みは待ちに数えない', () => {
+  const one = (x, date = '2026-12-25', due = 11 * 3600) => ({ ...Q0, date, due, items: [{ part: 'a', shape: 'I', dia: 16, g: 'SD295', dims: [3000], count: 60, ...x }] });
+  const empty = () => { const st = E.sample('2026-12-25'); for (const m of st.machines) { m.queue = []; m.cur = null; m.setupLeft = 0; m.stop = null; } st.jobs = []; st.events = []; E.receive(st, 16, 6000, 9000, '', '入庫', 'SD295'); return st; };
+  const step = (st, r) => E.byId(st.machines, r.slow.m).kind;
+  // 混んでいなければ、機械を名指しで責めず、加工の時間を出す
+  const st = empty(), a = E.checkQuote(st, one({ count: 2000 }));
+  assert.deepEqual([a.late, a.slow.why, step(st, a), a.slow.sec], [true, 'none', 'cut', 0]);
+  assert.ok(a.slow.work > 1800);
+  // 加工の途中で機械を止める予定があっても、その間は加工の時間に入れない
+  const off = empty();
+  E.setEvent(off, null, { title: '点検', date: off.date, a: 14 * 3600, b: 15 * 3600, target: 'c1' });
+  const o = E.checkQuote(off, one({ count: 2000 }));
+  assert.ok(o.finish >= a.finish + 3500 && Math.abs(o.slow.work - a.slow.work) <= 60);
+  // 前の加工が詰まっている。その現場と、働く時間での待ちを出す
+  const s = st.sites.find(x => !x.shippedAt), big = E.addJob(st, { siteId: s.id, part: 'b', shape: 'I', dia: 16, g: 'SD295', dims: [3000], count: 5000 });
+  const b = E.checkQuote(st, one({})), t = E.forecast(st)[big.id];
+  assert.deepEqual([b.late, b.slow.why, step(st, b), b.slow.site, b.slow.own, b.slow.other], [true, 'queue', 'cut', s.id, false, []]);
+  assert.ok(t > 86400, '前の加工は翌日までかかる');
+  assert.ok(Math.abs(b.slow.sec - E.workBetween(st, st.now, t)) <= 60);
+  assert.ok(b.slow.sec <= t - st.now - (86400 - st.hours.close + st.base.open), '夜の分は入らない');
+  // 同じ見積の中の、先に入れた加工を待つ
+  const own = empty(), q = one({ count: 5000 }), c = E.checkQuote(own, { ...q, items: [q.items[0], one({}).items[0]] });
+  assert.deepEqual([c.slow.why, c.slow.own], ['queue', true]);
+  // 同じ工程ができる機械が空いていれば添える。担当者ができない機械は出さない
+  const two = empty(), ring = { siteId: s.id, part: 'b', shape: 'L', dia: 13, g: 'SD295', dims: [2400, 300], count: 1500 };
+  E.receive(two, 13, 6000, 9000, '', '入庫', 'SD295');
+  E.addJob(two, ring, 'a1');
+  const me = E.addJob(two, { ...ring, count: 60 }, 'a1'), slow = () => { const segs = [], f = E.forecast(two, segs); return E.quoteWait(two, [me], f, segs); };
+  assert.deepEqual([slow().why, slow().m, slow().other], ['queue', 'a1', ['a2']]);
+  E.setSkill(two, E.byId(two.machines, 'a2').op, 'a2', { can: false });
+  assert.deepEqual(slow().other, []);
+  // 材料が届く日で決まる／届く日が分からない
+  const m = empty();
+  m.stock = []; m.orders = [];
+  const v = E.checkQuote(m, one({ dia: 13, dims: [2500] }));
+  assert.deepEqual([v.late, v.slow.why, v.slow.day], [true, 'mat', v.short[0].arrive]);
+  assert.equal(E.checkQuote(m, one({ g: 'SD490' })).slow, null);
+});
+
 test('見積：古いデータにも足され、バックアップから戻せる。壊れた見積は断る', () => {
   const st = E.sample('2026-12-25');
   E.makeQuote(st, { ...Q0, name: 'A<b>"棟' });

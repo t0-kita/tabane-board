@@ -19,6 +19,11 @@ export function mins(s) {
   }
   return m < 60 ? m + '分' : Math.floor(m / 60) + '時間' + (m % 60 ? (m % 60) + '分' : '');
 }
+// 働く時間の、だいたいの長さ。1時間までは10分、その先は30分に丸める（日には直さない）
+export const about = s => {
+  const m = s < 3600 ? Math.max(10, Math.round(s / 600) * 10) : Math.round(s / 1800) * 30, h = Math.floor(m / 60);
+  return `約${h ? `${h}時間` : ''}${m % 60 ? `${m % 60}分` : ''}`;
+};
 // 余裕。働く時間だけを数えた秒から作る（日には直さない）
 export const room = s => {
   const m = Math.floor(s / 60), h = Math.floor(m / 60);

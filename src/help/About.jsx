@@ -19,6 +19,7 @@ export default function About() {
           </button>
         )}
         <a href="#board">ダッシュボードを見る</a>
+        <a href="https://github.com/t0-kita/tabane-board" target="_blank" rel="noreferrer">ソースと説明書（GitHub、見るためのもの）</a>
       </p>
       <h2>作った人の一言</h2>
       <blockquote>生産管理システムの開発経験をもとに、製造現場の業務の流れと、AIを使った開発の進め方を学ぶために作りました。</blockquote>

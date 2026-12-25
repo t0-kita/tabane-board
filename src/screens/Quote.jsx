@@ -27,7 +27,7 @@ function draftOf(st) {
 const nextId = rows => Math.max(0, ...rows.map(r => r.id)) + 1;
 
 export default function Quote() {
-  const { st } = useApp(), list = useRef(null), q = draftOf(st), n = st.quotes.filter(x => x.state === 'open').length;
+  const { st } = useApp(), list = useRef(null), ans = useRef(null), q = draftOf(st), n = st.quotes.filter(x => x.state === 'open').length;
   const change = p => setDraft({ q: { ...draftOf(app.st), ...p } });
   const on = k => ({ value: q[k], onChange: e => change({ [k]: e.target.value }) });
   const setRow = (id, p) => change({ rows: q.rows.map(r => (r.id === id ? { ...r, ...p } : r)) });
@@ -61,6 +61,7 @@ export default function Quote() {
       {n > 0 && <p>返事待ちの見積が{n}件あります。<button className="lk" onClick={() => list.current.scrollIntoView({ behavior: 'smooth' })}>作った見積を見る</button></p>}
       <form className="two" noValidate onSubmit={submit} onChange={() => er && setEr('')}>
         <div>
+          <Top r={r} q={value} stop={stop} to={ans} />
           <fieldset>
             <legend>どこへ、いつまでに</legend>
             <div className="hrs">
@@ -99,7 +100,7 @@ export default function Quote() {
           </fieldset>
         </div>
         <div>
-          <div className="panel" aria-live="polite">
+          <div className="panel" aria-live="polite" ref={ans}>
             {stop ? <p>{stop}</p> : <><Verdict r={r} q={value} /><Price q={q} r={r} price={price} change={change} /></>}
           </div>
           <Err>{er}</Err>
@@ -157,16 +158,28 @@ function Paste({ q, change }) {
   );
 }
 
+// 受けてよいかの一言。材料が足りないときは、届くことが条件だと必ず書く
+function answer(r, q) {
+  const when1 = r.wait ? `材料が${md(r.wait)}に届けば` : '', but = `${when1}間に合いますが`;
+  const text = r.late === null ? '終わる時刻が分かりません' : r.late ? `希望の日時に${mins(r.by)}遅れます` : r.hurt.length ? `${but}、ほかの現場が遅れます` : r.over ? `${but}、載るトラックがありません` : r.off ? '希望の出荷日は、工場が休みです' : r.wait === q.date ? `材料が届くのは、出荷と同じ${md(r.wait)}です。朝に届かないと遅れます` : r.wait ? `${when1}、間に合います` : '希望の日時に間に合います';
+  return { text, when1, ng: r.late !== false || r.hurt.length > 0 || r.over || r.off || r.wait === q.date };
+}
+// スマホだけ：答えが入力欄の下に隠れるので、上に1行で出しておく。押すと詳しい答えへ
+function Top({ r, q, stop, to }) {
+  const a = r && answer(r, q), g = r?.gross;
+  return (
+    <button type="button" className={`qans${a?.ng ? ' ng' : ''}`} onClick={() => to.current.scrollIntoView({ behavior: 'smooth' })}>
+      <span>{a ? <><b>{a.text}</b>{g != null && <> <span className={g < 0 ? 'bad' : undefined} style={{ display: 'inline-block', fontWeight: g < 0 ? 700 : 400 }}>{g < 0 ? `${yenR(-g)}の赤字` : `粗利 ${yenR(g)}`}</span></>}</> : stop.replace('左の', '下の').replace('ここに', '')}</span><span aria-hidden="true">▼</span>
+    </button>
+  );
+}
+
 // 受けてよいか。間に合うか → 材料 → ほかの現場の順
 export function Verdict({ r, q }) {
-  const { st } = app, name = id => nS(E.byId(st.sites, id)), noBuy = r.short.filter(x => !x.arrive), ng = r.late !== false || r.hurt.length > 0 || r.over || r.off || r.wait === q.date;
-  // 材料が足りないときは、届くことが条件だと必ず書く
-  const when1 = r.wait ? `材料が${md(r.wait)}に届けば` : '', but = `${when1}間に合いますが`;
+  const { st } = app, name = id => nS(E.byId(st.sites, id)), noBuy = r.short.filter(x => !x.arrive), { text, when1, ng } = answer(r, q);
   return (
     <>
-      <p className={`lmsg${ng ? ' ng' : ''}`}>
-        {r.late === null ? '終わる時刻が分かりません' : r.late ? `希望の日時に${mins(r.by)}遅れます` : r.hurt.length ? `${but}、ほかの現場が遅れます` : r.over ? `${but}、載るトラックがありません` : r.off ? '希望の出荷日は、工場が休みです' : r.wait === q.date ? `材料が届くのは、出荷と同じ${md(r.wait)}です。朝に届かないと遅れます` : r.wait ? `${when1}、間に合います` : '希望の日時に間に合います'}
-      </p>
+      <p className={`lmsg${ng ? ' ng' : ''}`}>{text}</p>
       <dl>
         <dt>終わる見込み</dt>
         <dd>{r.finish == null ? '—' : <>{when(r.finish)}{!r.late && <span className="sub">（{r.wait ? '材料が届いた日の朝から始めた場合。' : ''}{room(r.room)}）</span>}</>}</dd>

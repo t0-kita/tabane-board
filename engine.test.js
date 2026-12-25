@@ -2208,6 +2208,53 @@ test('入金：手数料のほかの差し引きと、銀行の休みをはさ�
   assert.equal(E.termsTxt(st.clients[0]), '月末締め、3か月後の末払い');
 });
 
+test('この束をたどる：使った材料と、加工の前後に変わったことを記録から集める', () => {
+  const st = R.sample('2026-12-26'), j7 = E.byId(st.jobs, 'j7');
+  assert.deepEqual([E.bundleTrace(st, E.byId(st.jobs, 'j9')).mats, E.bundleTrace(st, E.byId(st.jobs, 'j9')).ev], [[], []]); // 始めていない加工
+  for (let i = 0; i < 4; i++) E.advance(st, 3600);
+  const kinds = j => E.bundleTrace(st, j).ev.map(e => e.k);
+  assert.deepEqual(kinds(j7), ['set', 'set', 'stop']);
+  assert.equal(E.bundleTrace(st, j7).ev[2].sec, null); // まだ止まっている
+  E.resume(st, 'b1');
+  assert.ok(E.bundleTrace(st, j7).ev[2].sec > 0);
+  E.addDefect(st, { jobId: 'j7', mid: 'b1', n: 1, why: '角度', at: 'work' });
+  assert.equal(kinds(j7).at(-1), 'bad');
+  assert.ok(!kinds(E.byId(st.jobs, 'j6')).includes('stop')); // ほかの機械の停止は入れない
+  let t = E.bundleTrace(st, j7);
+  assert.deepEqual([t.own, t.mats.map(x => x.heat), t.steps[0].first], [false, ['H25-010'], null]);
+  E.setHeat(st, 'j7', 'X-1');
+  t = E.bundleTrace(st, j7);
+  assert.deepEqual([t.own, t.mats], [true, [{ heat: 'X-1', lot: null }]]);
+  // 間に入った別の加工の停止は、この加工には入れない
+  const n = kinds(j7).filter(k => k === 'stop').length, z = st.trace.filter(r => r.m === 'b1').at(-1).t1;
+  st.trace.push({ d: st.date, m: 'b1', id: 'j9', t0: z + 900, t1: z + 1200 }, { d: st.date, m: 'b1', id: 'j7', t0: z + 1200, t1: z + 1500 });
+  st.errors.push({ d: st.date, machineId: 'b1', reason: '材料の絡み', t0: z + 300, t1: z + 600 });
+  assert.equal(kinds(j7).filter(k => k === 'stop').length, n);
+  // 前の日に直して、次の日の最初に動いたのがこの加工なら入れる
+  const y = R.sample('2026-12-26'), j9 = E.byId(y.jobs, 'j9');
+  y.trace.push({ d: '2026-12-25', m: 'c1', id: 'j6', t0: 50000, t1: 51000 }, { d: '2026-12-26', m: 'c1', id: 'j9', t0: 28800, t1: 30000 });
+  y.trace = y.trace.filter(r => r.m !== 'c1' || r.id === 'j9' || r.d < '2026-12-26');
+  y.errors.push({ d: '2026-12-25', machineId: 'c1', reason: '部品の交換', t0: 51000, t1: 52000 });
+  assert.deepEqual(E.bundleTrace(y, j9).ev.filter(e => e.k === 'stop').map(e => [e.d, e.before]), [['2026-12-25', true]]);
+  assert.ok(!E.bundleTrace(y, E.byId(y.jobs, 'j6')).ev.some(e => e.k === 'stop'));
+  // 担当が途中で変わった。日だけが分かる
+  st.records.push({ d: st.date, machineId: 'b1', op: '高橋', jobId: 'j7', n: 1, tags: 0 });
+  const op = E.bundleTrace(st, j7).ev.find(e => e.k === 'op');
+  assert.deepEqual([op.from, op.to, op.t], ['鈴木', '高橋', null]);
+});
+test('この束をたどる：絵符と納品書の番号から探し、分納した加工は分ける前の記録を見る', () => {
+  const st = R.sample('2026-12-26');
+  for (let i = 0; i < 9; i++) E.advance(st, 3600);
+  assert.deepEqual(E.findTrace(st, 'TB-0007-2'), { site: 's2', jobs: ['j7'], tag: '0007-2' });
+  for (const [no, re] of [['', /入れてください/], ['7', /形が違います/], ['N20261226-1', /納品書なら/], ['0007-9', /絵符はありません/], ['9999', /絵符はありません/], ['20261226-1', /納品書はありません/]]) assert.throws(() => E.findTrace(st, no), re);
+  for (const u of st.jobs.filter(j => j.siteId === 's1').flatMap(E.bundles)) E.loadTag(st, 's1', u.tag);
+  E.ship(st, 's1');
+  assert.deepEqual(E.findTrace(st, E.byId(st.sites, 's1').note.no).jobs, st.jobs.filter(j => j.siteId === 's1').map(j => j.id));
+  const j = E.byId(st.jobs, 'j1'), was = E.bundleTrace(st, j), key = E.bundles(j)[1].key;
+  E.splitSite(st, j.siteId, [key], { date: '2026-12-28', due: 36000 });
+  const x = st.jobs.find(y => y.root === 'j1');
+  assert.deepEqual([E.bundleTrace(st, x).ev, E.bundleTrace(st, x).mats], [was.ev, was.mats]);
+});
 test('入金の日付は、請求書より前にできない', () => {
   const st = E.sample('2026-12-25'), [a] = E.overdue(st);
   assert.throws(() => E.addPay(st, a.no, { d: '2026-10-30', yen: 1 }), /請求書より前/);

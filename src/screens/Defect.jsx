@@ -53,7 +53,7 @@ export default function Defect() {
                     <br />
                     <span className="sub">{spec(j)}、ヒート番号 {x.heat || '不明'}、{x.to === 'cut' ? `${num(x.len)}mmに切って端材へ` : x.to === 'scrap' ? 'くず' : x.to === 'part' ? '切った物は残っていた' : x.to ? '材料は残っていた' : '材料も残っていない'}</span>
                   </div>
-                  <div className="n">{md(x.d)} {hm(x.t)}<br /><span className="sub">約{yenR(E.defectYen(st, x))}</span></div>
+                  <div className="n">{md(x.d)} {hm(x.t)}<br /><span className="sub">約{yenR(E.defectYen(st, x))}</span><br /><button onClick={() => openDlg('trace', { jobs: [j.id] })} aria-label={`${E.tagNo(j)} ${j.part}をたどる`}>この束をたどる</button></div>
                 </li>
               );
             })}

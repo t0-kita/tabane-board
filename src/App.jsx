@@ -6,6 +6,7 @@ import Signal from './screens/Signal.jsx';
 import { SkillDialog, NextDayDialog, PaperDialog, LostDialog, AskDialog } from './dialogs/common.jsx';
 import { ArriveDialog, MoveDialog, ScrapDialog, OrderDialog } from './dialogs/material.jsx';
 import { DefectDialog } from './dialogs/defect.jsx';
+import { TraceDialog } from './dialogs/trace.jsx';
 import Defect from './screens/Defect.jsx';
 import Stops from './screens/Stops.jsx';
 import Oee from './screens/Oee.jsx';
@@ -52,7 +53,7 @@ import { useApp, openDlg, set } from './store.js';
 import { tourAt, tourAct, tourEnd } from './tour.js';
 
 const SCREENS = { board: Board, quote: Quote, order: Order, import: Import, reply: Reply, revise: Revise, tags: Tags, stock: Stock, buy: Buy, lots: Lots, dues: Dues, log: Log, machine: Machine, defect: Defect, stops: Stops, oee: Oee, plan: Plan, cars: Plan, load: Load, notes: Notes, bills: Bills, result: Result, cost: Cost, yield: Yield, member: Member, process: Process, signal: Signal, truck: Truck, party: Party, price: Price, calendar: Calendar, notify: Notify, backup: Backup, word: Word, about: About };
-const DIALOGS = { defect: DefectDialog, reply: ReplyDialog, agree: AgreeDialog, told: ToldDialog, retag: RetagDialog, site: SiteDialog, split: SplitDialog, load: LoadDialog, bill: BillDialog, billNg: BillNgDialog, pay: PayDialog, skip: SkipDialog, due: DueDialog, send: SendDialog, sell: SellDialog, quoteOk: QuoteOkDialog, quoteNg: QuoteNgDialog, run: RunDialog, job: JobDialog, group: GroupDialog, event: EventDialog, ics: IcsDialog, move: MoveDialog, order: OrderDialog, scrap: ScrapDialog, arrive: ArriveDialog, skill: SkillDialog, nextDay: NextDayDialog, paper: PaperDialog, why: WhyDialog, intro: IntroDialog, lost: LostDialog, ask: AskDialog };
+const DIALOGS = { defect: DefectDialog, trace: TraceDialog, reply: ReplyDialog, agree: AgreeDialog, told: ToldDialog, retag: RetagDialog, site: SiteDialog, split: SplitDialog, load: LoadDialog, bill: BillDialog, billNg: BillNgDialog, pay: PayDialog, skip: SkipDialog, due: DueDialog, send: SendDialog, sell: SellDialog, quoteOk: QuoteOkDialog, quoteNg: QuoteNgDialog, run: RunDialog, job: JobDialog, group: GroupDialog, event: EventDialog, ics: IcsDialog, move: MoveDialog, order: OrderDialog, scrap: ScrapDialog, arrive: ArriveDialog, skill: SkillDialog, nextDay: NextDayDialog, paper: PaperDialog, why: WhyDialog, intro: IntroDialog, lost: LostDialog, ask: AskDialog };
 
 export function App() {
   const { st, view, dlg, plc, saveFailed } = useApp(), busy = plc === 'busy', off = !!plc && plc !== 'wait';
@@ -166,6 +167,7 @@ function Tour() {
       {x.ok && <ul className="tdone" aria-label="できたこと">{x.ok.map(t => <li key={t}>{t}</li>)}</ul>}
       <div className="row">
         {end && <><button className="go" onClick={() => tourAct.end('quote')}>見積で「受けてよいか」を試す</button><button onClick={() => tourAct.end('about')}>このアプリについて</button></>}
+        {x.trace && <button onClick={() => openDlg('trace', { jobs: x.trace })}>この束をたどる</button>}
         {x.n === 4 && <button onClick={() => tourAct.more()}>続き：トラックで送り出す</button>}
         {x.run && <button className="go" onClick={() => tourAct.run()}>{hm(tourEnd())}まで時計を進める</button>}
         {!here && <button className="go" onClick={() => go(x.v)}>次へ：{VN[x.v]}</button>}

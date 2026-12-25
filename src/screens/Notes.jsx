@@ -4,7 +4,7 @@ import { E } from '../lib/engine.js';
 import { NOTE } from '../lib/env.js';
 import { nS } from '../lib/factory.js';
 import { md, hm, num } from '../lib/format.js';
-import { useApp } from '../store.js';
+import { openDlg, useApp } from '../store.js';
 import { CardTable } from '../ui/CardTable.jsx';
 import { Details } from '../ui/Details.jsx';
 
@@ -17,6 +17,7 @@ export default function Notes() {
   return (
     <>
       <h1>{n ? `今日は${n}現場を出荷しました` : '今日の出荷はまだありません'}</h1>
+      <p className="row"><button onClick={() => openDlg('trace')}>番号から束をたどる</button></p>
       {l.length ? (
         <div className="scroll">
           <CardTable className="mid" style={{ minWidth: 600 }}>
@@ -47,7 +48,8 @@ export default function Notes() {
                   <td className="n">
                     <button onClick={() => showPaper({ kind: 'note', id: s.id })} aria-label={`${s.name}の${NOTE}`}>
                       {NOTE}
-                    </button>
+                    </button>{' '}
+                    <button onClick={() => openDlg('trace', { jobs: st.jobs.filter(j => j.siteId === s.id && j.count).map(j => j.id) })} aria-label={`${s.name}の束をたどる`}>束をたどる</button>
                   </td>
                 </tr>
               );

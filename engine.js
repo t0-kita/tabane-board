@@ -307,6 +307,46 @@
     return { heats: [...new Set(l.map(x => x?.heat).filter(Boolean))], own: false, lack: !l.length || l.some(x => !x?.heat), sheet: l.length > 0 && l.every(x => x?.sheet) };
   }
 
+  // ---- この束をたどる ----
+  // 1つの加工について、使った材料と、加工の前後に変わったことを、残っている記録から集める。新しい記録は持たない
+  // 担当が変わった時刻は記録にないので、日だけを出す（t が null）。どの束にどの材料を使ったかは分からないので、加工ごとに出す
+  function bundleTrace(st, job) {
+    const h = heatsOf(st, job), heatLot = k => st.lots.find(x => !x.off && x.heat === k && x.dia === job.dia && x.g === job.g && x.sheet) || st.lots.find(x => !x.off && x.heat === k && x.dia === job.dia && x.g === job.g);
+    const mats = !job.issued ? [] : h.own ? h.heats.map(k => ({ heat: k, lot: heatLot(k) || null })) : lotsOf(st, job).map(x => ({ heat: x?.heat || '', lot: x }));
+    // 終わってから束を分けた加工は、分ける前の記録を見る
+    const own = x => st.trace.some(r => r.id === x.id) || st.records.some(r => r.jobId === x.id), ids = new Set(own(job) ? [job.id] : st.jobs.filter(x => tagNo(x) === tagNo(job)).map(x => x.id));
+    const at = (a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t ?? -1) - (b.t ?? -1)), ev = [];
+    const steps = job.steps.map(s => {
+      const m = byId(st.machines, s.machineId), all = st.trace.filter(r => r.m === m.id), l = all.filter(r => ids.has(r.id)), a = l[0], z = l.at(-1);
+      const ops = [], recs = st.records.filter(r => ids.has(r.jobId) && r.machineId === m.id).sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+      for (const r of recs) if (r.op && r.op !== ops.at(-1)) { if (ops.length) ev.push({ k: 'op', d: r.d, t: null, m, from: ops.at(-1), to: r.op }); ops.push(r.op); }
+      if (a) {
+        const prev = all[all.indexOf(a) - 1], pj = prev && byId(st.jobs, prev.id);
+        if (['dia', 'shape'].includes(s.set?.k)) ev.push({ k: 'set', d: a.d, t: a.t0, m, why: s.set.k, from: pj && (s.set.k === 'dia' ? pj.dia !== job.dia : pj.shape !== job.shape) ? pj : null });
+        for (const x of [...st.errors, ...(m.stop ? [{ d: st.date, machineId: m.id, reason: m.stop.reason, t0: m.stop.since, t1: null }] : [])]) {
+          // 止まったあと、次に動いたのがこの加工なら入れる。作り直しなどで間に入った、別の加工の停止は入れない
+          const i = x.t1 === null ? -1 : all.findIndex(r => r.d > x.d || (r.d === x.d && r.t0 >= x.t1)), next = all[i];
+          const busy = next ? ids.has(next.id) : ids.has(m.cur);
+          if (x.machineId === m.id && busy) ev.push({ k: 'stop', d: x.d, t: x.t0, m, why: x.reason, sec: x.t1 === null ? null : x.t1 - x.t0, before: x.t1 !== null && (x.d < a.d || (x.d === a.d && x.t1 <= a.t0)) });
+        }
+      }
+      return { m, done: s.done, ops, from: a && { d: a.d, t: a.t0 }, to: z && { d: z.d, t: z.t1 }, first: s.first || null };
+    });
+    for (const x of st.defects) if (ids.has(x.jobId)) ev.push({ k: 'bad', d: x.d, t: x.t, m: byId(st.machines, x.mid), x });
+    return { job, own: h.own, lack: h.lack, mats, steps, ev: ev.sort(at) };
+  }
+  // 番号から加工を探す。絵符の番号か、納品書の番号（納品書なら、その現場の加工を全部）
+  function findTrace(st, no) {
+    const text = toHalf(String(no)).trim(); if (!text) throw new Error('絵符か納品書の番号を入れてください。');
+    const s = st.sites.find(x => x.note?.no && x.note.no === text);
+    if (s) return { site: s.id, jobs: st.jobs.filter(j => j.siteId === s.id && j.count).map(j => j.id), tag: '' };
+    const p = parseTag(st, no), u = p.job && (p.bundle === null ? null : bundles(p.job).find(x => x.no === p.bundle));
+    if (/^\d{8}-\d+$/.test(text)) throw new Error(`${text}の納品書はありません。`);
+    if (p.bad) throw new Error('番号の形が違います。絵符なら 0003-1、納品書なら 20261226-1 のように入れてください。');
+    if (!p.job || (p.bundle !== null && !u)) throw new Error(`${p.text}の絵符はありません。`);
+    return { site: p.job.siteId, jobs: [p.job.id], tag: u ? u.tag : '' };
+  }
+
   // ---- 置き場ごとの在庫 ----
   // 在庫の行：qty=合計、at={置き場id: 本数}（''は未定）、home=いつもの置き場。qty は必ず at の合計
   const placeName = (st, id) => (byId(st.places, id) || { name: '未定' }).name;
@@ -3526,6 +3566,6 @@
     return { at: b.at, st };
   }
 
-  const api = { oee, OEE_MIN, skipReply, sellAll, revNow, sellLog, revScrap, groupId, REV_WHY, revLock, canVoid, revDay, revsOf, revCheck, revise, specOf, SCRAP_WHY, OFF_RUN, offAges, setOffDays, scrapOff, offFlow, scrapPrice, offGrow, offFrom, redoFirst, stopSum, TROUBLE, FEW, DEFECT, FOUND, FIRST, addDefect, defectYen, defectSum, capOf, waitFirst, okFirst, CHANGE, changeOf, changes, groupPlan, useGroup, DELAY, groupId, replyCtx, replyPlan, okReply, makeReply, agreeReply, replySlips, lastReply, yieldSum, scrapYen, yieldTip, orphans, setLotVendor, SKIP_WHY, skipLot, skipped, unskipLot, sendRows, confirmAcc, accAsk, DUE_NG, lotYen, dueGroups, dueCalc, makeDue, dropDue, waiting, sendDay, bankOff, ACC_KIND, bankKana, setAcc, accMiss, makeSend, cancelSend, zengin, zenginBytes, TAG, BILL_NG, rebill, reTxt, billAfter, billAgain, PAY_DAYS, PAY_M, PAY_GAP, payLimit, isLate, FEE_MAX, dayTxt, closeOf, payDue, termsTxt, closings, owed, unpaid, overdue, addPay, dropPay, rewind, prepOf, stdOf, secReal, setSpan, HAND, leftOf, lotsOf, heatText, setLot, setHeat, heatsOf, workBetween, supply, nextUp, holiday, isOff, setCal, readyAt, shareOf, makeQuote, quoteDate, quoteLast, quoteNeeds, quoteLeft, quoteSoon, quoteUntil, quoteMoney, EXTRAS, acceptQuote, loseQuote, reopenQuote, checkQuote, quoteKg, quoteItem, GRADES, stdG, matName, planEvents, makeIcs, setMin, dropJob, makeBackup, readBackup, unbilled, monthEnd, setBillTo, makeBill, cancelBill, setSell, sellOf, grossOf, jobCost, siteCost, askQty, setAsk, toIssue, issuePo, splitSite, siteName, groupOf, order, setJob, waysOf, started, setRun, removeRun, autoRuns, runCheck, runsOf, runDone, undispatched, dayOf, setEvent, removeEvent, bundles, bundleCount, parseTag, setBundleKg, setPer, loadState, loadTag, unloadTag, turnTrip, ship, noteOf, setOwn, setSite, setTruck, removeTruck, loadOf, haul, haulFor, addParty, setParty, removeParty, clientFor, partyOf, setBuy, addItem, setPrice, removeItem, offers, offerFor, barYen, orderYen, arrivalDate, setArrival, reorder, coef, canDo, secOf, measured, setSkill, adoptCoef, hoursOf, syncHours, setOver, nextWorkDay, personDay, presence, parseAttendance, staffFor, importAttendance, routeFor, routeError, KINDS, MAKERS, setProcess, report, ALARMS, PLC_ALARM, plcApply, DAY, addDays, validDate, dueAt, parseDue, dayWork, nextDay, WEIGHT, DIAS, LENS, SHAPES, DT, OPEN, CLOSE, cutLength, checkSpec, planBars, jobWeight, jobDone, jobRatio, stepOf, byId, advance, forecast, shortages, siteStatus, addJob, moveFirst, receive, sample, totals, stop, resume, replan, lateness, planPending, addOffcut, KEEP, upgrade, lineOf, stockRows, orderAll, arrive, cancelOrder, takeOut, countStock, transfer, placeName, addPlace, renamePlace, removePlace, parseList, parseTime, siteFor, tagNo };
+  const api = { bundleTrace, findTrace, oee, OEE_MIN, skipReply, sellAll, revNow, sellLog, revScrap, groupId, REV_WHY, revLock, canVoid, revDay, revsOf, revCheck, revise, specOf, SCRAP_WHY, OFF_RUN, offAges, setOffDays, scrapOff, offFlow, scrapPrice, offGrow, offFrom, redoFirst, stopSum, TROUBLE, FEW, DEFECT, FOUND, FIRST, addDefect, defectYen, defectSum, capOf, waitFirst, okFirst, CHANGE, changeOf, changes, groupPlan, useGroup, DELAY, groupId, replyCtx, replyPlan, okReply, makeReply, agreeReply, replySlips, lastReply, yieldSum, scrapYen, yieldTip, orphans, setLotVendor, SKIP_WHY, skipLot, skipped, unskipLot, sendRows, confirmAcc, accAsk, DUE_NG, lotYen, dueGroups, dueCalc, makeDue, dropDue, waiting, sendDay, bankOff, ACC_KIND, bankKana, setAcc, accMiss, makeSend, cancelSend, zengin, zenginBytes, TAG, BILL_NG, rebill, reTxt, billAfter, billAgain, PAY_DAYS, PAY_M, PAY_GAP, payLimit, isLate, FEE_MAX, dayTxt, closeOf, payDue, termsTxt, closings, owed, unpaid, overdue, addPay, dropPay, rewind, prepOf, stdOf, secReal, setSpan, HAND, leftOf, lotsOf, heatText, setLot, setHeat, heatsOf, workBetween, supply, nextUp, holiday, isOff, setCal, readyAt, shareOf, makeQuote, quoteDate, quoteLast, quoteNeeds, quoteLeft, quoteSoon, quoteUntil, quoteMoney, EXTRAS, acceptQuote, loseQuote, reopenQuote, checkQuote, quoteKg, quoteItem, GRADES, stdG, matName, planEvents, makeIcs, setMin, dropJob, makeBackup, readBackup, unbilled, monthEnd, setBillTo, makeBill, cancelBill, setSell, sellOf, grossOf, jobCost, siteCost, askQty, setAsk, toIssue, issuePo, splitSite, siteName, groupOf, order, setJob, waysOf, started, setRun, removeRun, autoRuns, runCheck, runsOf, runDone, undispatched, dayOf, setEvent, removeEvent, bundles, bundleCount, parseTag, setBundleKg, setPer, loadState, loadTag, unloadTag, turnTrip, ship, noteOf, setOwn, setSite, setTruck, removeTruck, loadOf, haul, haulFor, addParty, setParty, removeParty, clientFor, partyOf, setBuy, addItem, setPrice, removeItem, offers, offerFor, barYen, orderYen, arrivalDate, setArrival, reorder, coef, canDo, secOf, measured, setSkill, adoptCoef, hoursOf, syncHours, setOver, nextWorkDay, personDay, presence, parseAttendance, staffFor, importAttendance, routeFor, routeError, KINDS, MAKERS, setProcess, report, ALARMS, PLC_ALARM, plcApply, DAY, addDays, validDate, dueAt, parseDue, dayWork, nextDay, WEIGHT, DIAS, LENS, SHAPES, DT, OPEN, CLOSE, cutLength, checkSpec, planBars, jobWeight, jobDone, jobRatio, stepOf, byId, advance, forecast, shortages, siteStatus, addJob, moveFirst, receive, sample, totals, stop, resume, replan, lateness, planPending, addOffcut, KEEP, upgrade, lineOf, stockRows, orderAll, arrive, cancelOrder, takeOut, countStock, transfer, placeName, addPlace, renamePlace, removePlace, parseList, parseTime, siteFor, tagNo };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

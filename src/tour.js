@@ -14,7 +14,7 @@ export const tourEnd = () => Math.max(...Object.entries(E.forecast(app.st)).filt
 const BEHIND = '裏では、機械の速さ・段取り替え・担当者の掛け持ち・工場の休み・材料の届く日から加工が終わる時刻を見込み、出荷の時刻と比べています。';
 function tourNext() {
   const { st } = app, s = E.byId(st.sites, SITE), n = s && nS(s);
-  if (!s || s.shippedAt) return { n: 9, of: 3, ok: s && ['トラックを決めた', '荷物を確かめて積んだ', '時間どおりに出荷', '納品書ができた'], t: s ? `${n}へ、${hm(s.due)}の約束に間に合う出荷ができました` : '体験はここまでです', s: '納品書もできています。機械の停止から出荷まで、同じデータでつながっていました。' };
+  if (!s || s.shippedAt) return { n: 9, of: 3, trace: s && siteJobs(st, SITE).map(j => j.id), ok: s && ['トラックを決めた', '荷物を確かめて積んだ', '時間どおりに出荷', '納品書ができた'], t: s ? `${n}へ、${hm(s.due)}の約束に間に合う出荷ができました` : '体験はここまでです', s: '納品書もできています。機械の停止から出荷まで、同じデータでつながっていました。「この束をたどる」で、納めた束の材料と、加工のときの出来事もたどれます。' };
   if (!E.runsOf(st, SITE).length) return { n: 1, of: 3, v: 'cars', q: '[data-tour=runAuto]', t: 'どのトラックで運ぶかを決めます', s: '荷物の重さと荷台の広さから、載るトラックはもう計算されています。「おすすめで配車する」を押してください。' };
   if (!jobsDone(st)) return { n: 2, of: 3, run: true, t: `${n}の加工が終わるのを待ちます`, s: `${hm(tourEnd())}に終わる見込みです。体験なので、時計を進めて待ち時間を飛ばします。` };
   const l = E.loadState(st, s), open = app.dlg.load?.id === SITE;

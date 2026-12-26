@@ -37,7 +37,7 @@ export function tourAt() {
   }
   if (app.tour.on) return tourNext();
   if (late) return { n: 3, v: 'board', q: '#v-board [data-tour=replan]', t: `このままだと、出荷に${mins(late)}遅れます`, s: '機械と材料がそろったので、終わる時刻を計算し直しました。まだ始めていない加工の順番を変えれば、間に合うかもしれません。「順番を組み直す」を押してください。' };
-  return { n: 4, v: 'board', ok: ['機械を再開', '材料を入庫', '出荷に間に合う'], t: 'すべての現場が、出荷に間に合うようになりました', s: '「出荷に間に合うか」の赤い部分が消えました。' + BEHIND };
+  return { n: 4, v: 'board', ok: ['機械を再開', '材料を入庫', '出荷に間に合う'], t: 'すべての現場が、出荷に間に合うようになりました', s: `「出荷に間に合うか」の赤い部分が消えました。${app.tour.set ? `段取り替えの時間は、約${mins(Math.abs(app.tour.set) * 60)}${app.tour.set < 0 ? '減りました' : '増えましたが、それも計算に入れています'}。` : ''}${BEHIND}` };
 }
 
 export const tourAct = {

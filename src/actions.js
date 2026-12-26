@@ -5,7 +5,7 @@ import { ASK, withAsk } from './ask.js';
 import { openMove } from './dialogs/material.jsx';
 import { E } from './lib/engine.js';
 import { SEE } from './lib/env.js';
-import { mc, machineId, mt, nextTxt, planDay } from './lib/factory.js';
+import { mc, machineId, mt, nextTxt, planDay, setupTxt } from './lib/factory.js';
 import { hm, md, mondayOf, mins, num, today } from './lib/format.js';
 import { store, DRAFT, PLAN } from './lib/storage.js';
 import { app, emit, snapshot, saveSt, toast, commit, set, openDlg, tryToast, closeDlg, tryDo, fail } from './store.js';
@@ -99,7 +99,10 @@ const plain = {
   replan: () => {
     const r = E.replan(app.st);
     if (!r) return fail('遅れがこれより減る順番は見つかりません。加工を減らすか、出荷時刻を相談してください。');
-    commit(r.state, r.after ? `遅れを合計${mins(r.before)}から${mins(r.after)}に減らしました` : 'すべて間に合う順番に組み直しました');
+    if (app.tour) app.tour.set = Math.round((r.setup.after.sec - r.setup.before.sec) / 60); // 体験の最後の文に出す（分）
+    // 遅れを減らす代わりに段取り替えが増えることがあるので、必ず一緒に知らせる
+    const { t, more } = setupTxt(r.setup);
+    commit(r.state, `${r.after ? `遅れを合計${mins(r.before)}から${mins(r.after)}に減らしました` : 'すべて間に合う順番に組み直しました'}${t}`, more ? ['加工の予定を見る', 'plan'] : undefined);
   },
 
   // ---- 材料 ----

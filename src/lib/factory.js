@@ -1,6 +1,6 @@
 // 工場のデータを、画面で使いやすい形で引く。計算そのものは engine.js にある
 import { E } from './engine.js';
-import { num, mm, per, when, md } from './format.js';
+import { num, mm, per, when, md, mins } from './format.js';
 import { app } from '../store.js';
 
 export const LABEL = { run: '加工中', setup: '段取り中', stop: '停止中', material: '材料待ち', wait: '前の工程待ち', idle: '空き', hold: '予定で停止', later: '予定の日まで待ち', deny: '機械側の許可待ち', rest: '昼休み', lost: '通信断' };
@@ -17,6 +17,14 @@ export const matKey = r => `${r.dia},${r.len},${r.g}`;
 export const readKey = k => {
   const [d, l, g] = k.split(',');
   return [+d, +l, g];
+};
+// 順番を組み直したとき、代わりに段取り替えがどう変わったか。more＝増えた
+export const setupTxt = ({ before: a, after: b }) => {
+  const d = Math.round((b.sec - a.sec) / 60), head = '。これからの加工の段取り替えは';
+  if (a.n === b.n && !d) return { t: `${head}変わりません`, more: false };
+  const n = a.n === b.n ? `${a.n}回のまま` : `${a.n}回→${b.n}回`, more = d > 0 || (!d && b.n > a.n);
+  const time = d > 0 ? `約${mins(d * 60)}増えますが、それも計算に入れています` : d < 0 ? `約${mins(-d * 60)}減ります` : '時間はほぼ同じです';
+  return { t: `${head}${n}（${time}）${more ? '。「同じ太さをまとめる」で減らせるか見られます' : ''}`, more };
 };
 // 次の加工と、始められないときの理由（E.nextUp の結果を文にする）
 export const nextTxt = n => {

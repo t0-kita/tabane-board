@@ -3170,3 +3170,58 @@ test('設備総合効率：加工の途中で運転がOFFの時間は、空き�
   off(); off();
   assert.equal(E.dayWork(st)[m.id].pause, c);
 });
+
+// 切曲機1台に、機械を決めた加工だけを並べる。l＝[太さ, 形, 出荷（e＝早い、z＝遅い）, 本数]
+function oneQueue(l) {
+  const st = E.sample('2026-12-25');
+  for (const m of st.machines) Object.assign(m, { queue: [], cur: null, last: null, stop: null, setup: 300, setShape: 180, setSame: 60 });
+  st.jobs = []; st.sites = []; st.events = [];
+  const at = { e: E.siteFor(st, '早い', 13 * 3600, '2026-12-25').id, z: E.siteFor(st, '遅い', 15 * 3600, '2026-12-30').id };
+  const ids = l.map(([dia, shape, s, count]) => { const j = E.addJob(st, { siteId: at[s], part: 'p', shape, dia, dims: shape === 'U' ? [400, 1500, 400] : [1500, 400], count }); E.setJob(st, j.id, { ways: ['a1'] }); return j.id; });
+  for (const x of E.shortages(st)) E.receive(st, x.dia, x.len, x.bars, '', '入庫', x.g);
+  st.machines[0].queue = [...ids];
+  return { st, ids };
+}
+
+test('順番の組み直し：段取り替えが増える・減る・変わらないを、前と後で同じ範囲で数える', () => {
+  const run = l => { const { st, ids } = oneQueue(l), r = E.replan(st); assert.ok(r && r.after < r.before); return { q: r.state.machines[0].queue.map(id => ids.indexOf(id)), a: r.setup.before, b: r.setup.after, st, r }; };
+  const up = run([[10, 'U', 'z', 900], [10, 'U', 'z', 900], [13, 'U', 'z', 50], [13, 'U', 'e', 50]]);
+  assert.deepEqual([up.q, up.a.n, up.b.n], [[3, 0, 1, 2], 2, 3]);
+  assert.ok(up.b.sec > up.a.sec);
+  const down = run([[10, 'U', 'z', 900], [13, 'U', 'e', 50], [10, 'U', 'z', 900], [13, 'U', 'e', 50]]);
+  assert.deepEqual([down.q, down.a.n, down.b.n], [[1, 3, 0, 2], 4, 2]);
+  assert.ok(down.b.sec < down.a.sec);
+  const same = run([[10, 'U', 'z', 1800], [13, 'U', 'e', 50]]);
+  assert.deepEqual([same.q, same.a], [[1, 0], same.b]);
+  // changes() の合計と合い、見込みで実際に入る段取りの時間とも合う
+  const sets = []; E.forecast(up.r.state, null, false, sets);
+  const m = up.r.state.machines[0], k = E.coef(up.r.state, m.op, m.id);
+  assert.ok(Math.abs(sets.reduce((a, x) => a + x.sec, 0) * k - up.b.sec) < 1e-6);
+  assert.equal([...E.changes(up.r.state).values()].filter(x => x.k !== 'same').length, up.b.n);
+});
+
+test('順番の組み直し：出荷の時刻が同じなら、初めの順を崩さずに同じ太さ・同じ形を隣にする', () => {
+  const { st, ids } = oneQueue([[10, 'U', 'z', 900], [13, 'L', 'z', 300], [10, 'L', 'z', 300], [13, 'U', 'z', 300], [10, 'U', 'z', 300], [13, 'L', 'z', 300], [13, 'U', 'e', 50]]);
+  const r = E.replan(st);
+  // 早い出荷が先頭。残りは D10（コ曲げ→L曲げ）、D13（L曲げ→コ曲げ）と、初めに出てきた順
+  assert.deepEqual(r.state.machines[0].queue.map(id => ids.indexOf(id)), [6, 0, 4, 2, 1, 5, 3]);
+  // 一番早い出荷の中に、いま機械に付いている太さと形があれば、それを先頭にする
+  const b = oneQueue([[10, 'U', 'z', 1800], [10, 'U', 'e', 50], [13, 'U', 'e', 50], [13, 'L', 'e', 50]]);
+  b.st.machines[0].last = { dia: 13, shape: 'L', g: 'SD295' };
+  assert.deepEqual(E.replan(b.st).state.machines[0].queue.map(id => b.ids.indexOf(id)), [3, 2, 1, 0]);
+});
+
+test('順番の組み直し：案は、遅れる現場の数・遅れの合計・段取り・終わる早さの順に比べる', () => {
+  const p = (n, late, sec, sum) => ({ n, late, set: { sec }, sum }), pick = (...l) => l.sort(E.byPlan)[0];
+  const a = p(1, 900, 900, 900);
+  for (const b of [p(2, 10, 10, 10), p(1, 901, 10, 10), p(1, 900, 901, 10), p(1, 900, 900, 901)]) { assert.equal(pick(b, a), a); assert.equal(pick(a, b), a); }
+});
+
+test('体験の組み直し：どの日に開いても、段取り替えは13回から12回、時間は8分減る（体験の最後の文に出る）', () => {
+  for (let i = 0, d = '2026-12-20'; i < 30; i++, d = E.addDays(d, 1)) {
+    const st = R.sample(d);
+    E.resume(st, 'b1'); E.orderAll(st); for (const o of [...st.orders]) E.arrive(st, o.id);
+    const { before, after } = E.replan(st).setup;
+    assert.deepEqual([before.n, after.n, Math.round((after.sec - before.sec) / 60)], [13, 12, -8], d);
+  }
+});

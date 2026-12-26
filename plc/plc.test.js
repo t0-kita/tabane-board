@@ -1,5 +1,6 @@
 // 実行: node --test efu-board/plc/plc.test.js
 const test = require('node:test');
+const { before, after } = test;
 const assert = require('node:assert/strict');
 const net = require('node:net');
 const http = require('node:http');
@@ -14,7 +15,18 @@ const { Plc, start: startPlc } = require('./plc-sim.js');
 const { start: startGateway } = require('./gateway.js');
 const h = b => b.toString('hex').toUpperCase().match(/../g).join(' ');
 const until = async (f, ms = 5000) => { for (const t = Date.now(); Date.now() - t < ms;) { const v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } throw new Error('時間切れ: ' + f); };
-const PORTS = { a1: 15007, a2: 15000, c1: 19600, b1: 15008 };
+// ポートは100番ずつの区切りを1つ取って使う。別の場所で同じテストが動いていても、ぶつからない（最後の番号を開けておくのが、使っている印）
+const PORTS = {}, NET = {};
+let hold;
+before(async () => {
+  for (let i = 0; i < 120 && !hold; i++) {
+    const n = 20000 + (process.pid + i) % 120 * 100;
+    hold = await new Promise(ok => { const s = net.createServer().on('error', () => ok(null)).listen(n + 99, '127.0.0.1', () => ok(s)); });
+    if (hold) { Object.assign(PORTS, { a1: n + 10, a2: n + 1, c1: n + 2, b1: n + 3 }); Object.assign(NET, { gw: n + 38, panel: n + 39, panel2: n + 40, other: { a1: n + 41, a2: n + 42, c1: n + 43, b1: n + 44 }, none: n + 60 }); }
+  }
+  assert.ok(hold, '空いているポートの区切りがありません');
+});
+after(() => hold?.close());
 
 test('MCプロトコル：D100から3ワードの読み書きの電文', () => {
   assert.equal(h(MC.read(100, 3)), '50 00 00 FF FF 03 00 0C 00 10 00 01 04 00 00 64 00 00 A8 03 00');
@@ -33,7 +45,7 @@ test('FINS/TCP：局番のやりとりと、DM100から2ワードの読み出し
 });
 
 test('3社のPLCと読み書きできる。範囲外の番地は終了コードで断られる', async t => {
-  const sim = startPlc({ ports: PORTS, panelPort: 18839 });
+  const sim = startPlc({ ports: PORTS, panelPort: NET.panel });
   t.after(() => sim.stop());
   for (const id in M.PLC) {
     const c = new Client({ ...M.PLC[id], port: PORTS[id] });
@@ -50,7 +62,7 @@ test('3社のPLCと読み書きできる。範囲外の番地は終了コード�
 });
 
 test('分割されて届いた電文も読める', async t => {
-  const sim = startPlc({ ports: PORTS, panelPort: 18839 });
+  const sim = startPlc({ ports: PORTS, panelPort: NET.panel });
   t.after(() => sim.stop());
   const s = net.connect(PORTS.a1, '127.0.0.1');
   t.after(() => s.destroy());
@@ -124,7 +136,7 @@ test('PLCの再起動、1台だけの通信断、翌日に進む', () => {
 });
 
 test('中継：値が届き、2つ目の画面と外部サイトからは操作できない', async t => {
-  const sim = startPlc({ ports: PORTS, panelPort: 18839 }), gw = startGateway({ port: 18838, ports: PORTS, notify: { file: tmp(t) }, signals: { file: tmp(t) } }), base = 'http://127.0.0.1:18838';
+  const sim = startPlc({ ports: PORTS, panelPort: NET.panel }), gw = startGateway({ port: NET.gw, ports: PORTS, notify: { file: tmp(t) }, signals: { file: tmp(t) } }), base = `http://127.0.0.1:${NET.gw}`;
   t.after(() => { gw.stop(); sim.stop(); });
   const open = async () => {
     const msgs = [], ac = new AbortController(), r = await fetch(base + '/plc/stream', { signal: ac.signal });
@@ -144,13 +156,13 @@ test('中継：値が届き、2つ目の画面と外部サイトからは操作�
   assert.equal(await post(b.msgs[0].id, { type: 'speed', speed: 0 }), 409);
   assert.equal(await post(a.msgs[0].id, { type: 'stop', m: '__proto__', alarm: 1 }), 400);
   assert.equal(await post(a.msgs[0].id, { type: 'speed', speed: 0 }, { origin: 'http://evil.example' }), 403);
-  const bad = await new Promise(ok => http.get({ port: 18838, host: '127.0.0.1', path: '/engine.js', headers: { host: 'evil.example' } }, r => { r.resume(); ok(r.statusCode); }));
+  const bad = await new Promise(ok => http.get({ port: NET.gw, host: '127.0.0.1', path: '/engine.js', headers: { host: 'evil.example' } }, r => { r.resume(); ok(r.statusCode); }));
   assert.equal(bad, 403);
   assert.equal((await fetch(base + '/plc/map.js')).status, 404);
   // 1台だけ通信を切る
-  await fetch('http://127.0.0.1:18839/panel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ m: 'c1', offline: true }) });
+  await fetch(`http://127.0.0.1:${NET.panel}/panel`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ m: 'c1', offline: true }) });
   await until(() => { const x = a.msgs.at(-1); return x.ok && x.m.c1 === null && x.m.a1; });
-  await fetch('http://127.0.0.1:18839/panel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ m: 'c1', offline: false }) });
+  await fetch(`http://127.0.0.1:${NET.panel}/panel`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ m: 'c1', offline: false }) });
   await until(() => a.msgs.at(-1).m?.c1);
   a.close();
   await until(() => b.msgs.find(x => x.type === 'promote'));
@@ -227,14 +239,14 @@ test('通知先：種類ごとの本文と、失敗したときの送り直し',
 });
 
 test('中継：画面を開いていなくても、通信断と復旧が通知先に届く', async t => {
-  const s = await sink(t), sim = startPlc({ ports: PORTS, panelPort: 18839 }), gw = startGateway({ port: 18838, ports: PORTS, notify: { file: tmp(t) }, signals: { file: tmp(t) } });
+  const s = await sink(t), sim = startPlc({ ports: PORTS, panelPort: NET.panel }), gw = startGateway({ port: NET.gw, ports: PORTS, notify: { file: tmp(t) }, signals: { file: tmp(t) } });
   t.after(() => { gw.stop(); sim.stop(); });
-  const post = (b, headers) => fetch('http://127.0.0.1:18838/plc/notify', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(b) });
+  const post = (b, headers) => fetch(`http://127.0.0.1:${NET.gw}/plc/notify`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(b) });
   assert.equal((await post({ do: 'add', name: 'x', kind: 'slack', url: s.url }, { origin: 'http://evil.example' })).status, 403);
   assert.equal((await post({ do: 'add', name: 'x', kind: 'slack', url: s.url })).status, 200);
   await post({ do: 'set', wait: 5 });
   await new Promise(r => setTimeout(r, 800));
-  const cut = offline => fetch('http://127.0.0.1:18839/panel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ m: 'c1', offline }) });
+  const cut = offline => fetch(`http://127.0.0.1:${NET.panel}/panel`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ m: 'c1', offline }) });
   await cut(true);
   await until(() => s.got.length === 1, 9000);
   assert.match(s.got[0].text, /通信が切れました\n切断機/);
@@ -413,7 +425,7 @@ test('読むだけの機械：指示を1つも出さず、PLCが知らせた絵�
 });
 
 test('中継：依頼を書き、受け付けられたら消す。許可のない機械には何も書かない', async t => {
-  const file = tmp(t), sim = startPlc({ ports: PORTS, panelPort: 18839 }), gw = startGateway({ port: 18838, ports: PORTS, notify: { file: tmp(t) }, signals: { file } }), base = 'http://127.0.0.1:18838';
+  const file = tmp(t), sim = startPlc({ ports: PORTS, panelPort: NET.panel }), gw = startGateway({ port: NET.gw, ports: PORTS, notify: { file: tmp(t) }, signals: { file } }), base = `http://127.0.0.1:${NET.gw}`;
   t.after(() => { gw.stop(); sim.stop(); });
   const ac = new AbortController(), r = await fetch(base + '/plc/stream', { signal: ac.signal });
   t.after(() => ac.abort());
@@ -462,9 +474,9 @@ test('つなぐ相手：工場の中の番号だけを受け付け、変える�
 });
 
 test('中継：つなぐ相手を変える。本物のPLCには、許可するまで何も書かず、時計の番地も使わない', async t => {
-  const P2 = { a1: 16007, a2: 16000, c1: 19700, b1: 16008 };
-  const file = tmp(t), sim = startPlc({ ports: PORTS, panelPort: 18839 }), gw = startGateway({ port: 18838, ports: PORTS, notify: { file: tmp(t) }, signals: { file } }), base = 'http://127.0.0.1:18838';
-  const other = startPlc({ ports: P2, panelPort: 18840 }), wrote = [];
+  const P2 = NET.other;
+  const file = tmp(t), sim = startPlc({ ports: PORTS, panelPort: NET.panel }), gw = startGateway({ port: NET.gw, ports: PORTS, notify: { file: tmp(t) }, signals: { file } }), base = `http://127.0.0.1:${NET.gw}`;
+  const other = startPlc({ ports: P2, panelPort: NET.panel2 }), wrote = [];
   for (const k of ['write', 'bit']) { const f = other.plc[k]; other.plc[k] = function (...a) { wrote.push([k, ...a]); return f.apply(this, a); }; }
   t.after(() => { gw.stop(); sim.stop(); other.stop(); });
   const ac = new AbortController(), r = await fetch(base + '/plc/stream', { signal: ac.signal });
@@ -478,8 +490,8 @@ test('中継：つなぐ相手を変える。本物のPLCには、許可する�
   const now = async m => (await (await fetch(base + '/plc/signals')).json()).now[m];
   assert.equal((await to('a1', 5007, '8.8.8.8'))[0], 400);
   // だれもいない相手：理由が出て、入れている途中では通信断として知らせない
-  await to('a1', 16999);
-  await until(async () => /16999番につながりません/.test((await now('a1')).err));
+  await to('a1', NET.none);
+  await until(async () => (await now('a1')).err.includes(`${NET.none}番につながりません`));
   await until(() => last.m.a1 === null); // 次の知らせで届く
   assert.equal(last.ok, true);
   other.plc.m.a1.count = 77;
@@ -510,9 +522,9 @@ test('中継：つなぐ相手を変える。本物のPLCには、許可する�
 });
 
 test('中継：機械の一覧を画面に合わせ、模擬のPLCも同じ台数とメーカーになる', async t => {
-  const file = tmp(t), sim = startPlc({ ports: PORTS, panelPort: 18839 });
-  let gw = startGateway({ port: 18838, ports: PORTS, notify: { file: tmp(t) }, signals: { file } });
-  const base = 'http://127.0.0.1:18838', acs = [];
+  const file = tmp(t), sim = startPlc({ ports: PORTS, panelPort: NET.panel });
+  let gw = startGateway({ port: NET.gw, ports: PORTS, notify: { file: tmp(t) }, signals: { file } });
+  const base = `http://127.0.0.1:${NET.gw}`, acs = [];
   t.after(() => { acs.forEach(a => a.abort()); gw.stop(); sim.stop(); });
   let id, last;
   const open = async () => {
@@ -546,7 +558,7 @@ test('中継：機械の一覧を画面に合わせ、模擬のPLCも同じ台�
   assert.deepEqual([c.a2.sig.count, c.a2.allow, c.a1.model], ['DM500', false, 'cj2m']);
   // 中継を開き直しても同じ一覧で動く
   gw.stop(); acs.pop().abort();
-  gw = startGateway({ port: 18838, ports: PORTS, notify: { file: tmp(t) }, signals: { file } });
+  gw = startGateway({ port: NET.gw, ports: PORTS, notify: { file: tmp(t) }, signals: { file } });
   await open(); await all(5);
   assert.deepEqual(last.list, [...next, L[1]]);
 });

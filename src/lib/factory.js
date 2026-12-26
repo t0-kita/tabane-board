@@ -22,9 +22,11 @@ export const readKey = k => {
 export const setupTxt = ({ before: a, after: b }) => {
   const d = Math.round((b.sec - a.sec) / 60), head = '。これからの加工の段取り替えは';
   if (a.n === b.n && !d) return { t: `${head}変わりません`, more: false };
-  const n = a.n === b.n ? `${a.n}回のまま` : `${a.n}回→${b.n}回`, more = d > 0 || (!d && b.n > a.n);
+  const more = d > 0 || (!d && b.n > a.n), tip = more ? '。「同じ太さをまとめる」で減らせるか見られます' : '';
+  // 回数が同じで時間だけ変わるときは、「8回のまま（減ります）」と並べず、分けて書く
+  if (a.n === b.n) return { t: `${head}${a.n}回のままですが、時間は約${mins(Math.abs(d) * 60)}${d > 0 ? '増えます（それも計算に入れています）' : '減ります'}${tip}`, more };
   const time = d > 0 ? `約${mins(d * 60)}増えますが、それも計算に入れています` : d < 0 ? `約${mins(-d * 60)}減ります` : '時間はほぼ同じです';
-  return { t: `${head}${n}（${time}）${more ? '。「同じ太さをまとめる」で減らせるか見られます' : ''}`, more };
+  return { t: `${head}${a.n}回→${b.n}回（${time}）${tip}`, more };
 };
 // 次の加工と、始められないときの理由（E.nextUp の結果を文にする）
 export const nextTxt = n => {

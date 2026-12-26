@@ -15,12 +15,15 @@ export const TABS = {
 };
 // 文の中で画面を呼ぶときの名前
 export const VN = { board: 'ダッシュボード', machine: '機械の状況', defect: '不良の記録', quote: '見積', order: '加工の登録', reply: '納期の回答', revise: '設計変更', tags: '絵符（荷札）の印刷', stock: '在庫一覧', buy: '発注', lots: '入荷とミルシート', dues: '支払い', plan: '加工の予定', cars: '配車', load: '積み込み', notes: '納品書', bills: '請求と入金', result: '日ごとの実績', cost: '原価と粗利', yield: '歩留まり', stops: '止まった理由', oee: '設備総合効率', price: '単価', member: '担当者・勤怠', staff: '担当者・勤怠', process: '工程・機械', signal: '機械の信号', party: '取引先', truck: '置き場・トラック' };
-const ALIAS = { staff: ['member', 'staff-part'], place: ['truck', 'place-part'], scope: ['about', 'scope-part'] }; // まとめた画面の途中を開く
+const ALIAS = { staff: ['member', 'staff-part'], place: ['truck', 'place-part'], scope: ['about', 'scope-part'], offcut: ['stock', 'offcut-part'] }; // まとめた画面の途中を開く
 const VIEWS = new Set(['board', ...Object.values(TABS).flat().map(x => x[0])]);
 export const tabOf = v => Object.keys(TABS).find(g => TABS[g].some(x => x[0] === v)) || v;
 
 export function route() {
   const hash = location.hash.slice(1), [h, part] = ALIAS[hash] || [hash];
-  flushSync(() => set({ view: VIEWS.has(h) && (h !== 'notify' || app.plc) ? h : 'board', asking: false, dlg: app.dlg.lost ? { lost: app.dlg.lost } : {} }));
-  if (part) document.getElementById(part).scrollIntoView();
+  flushSync(() => set({ view: VIEWS.has(h) && (h !== 'notify' || app.plc) ? h : 'board', asking: false, ...(part === 'offcut-part' && { loc: 'all' }), dlg: app.dlg.lost ? { lost: app.dlg.lost } : {} }));
+  const el = part && document.getElementById(part);
+  if (!el) return;
+  el.scrollIntoView();
+  scrollBy(0, Math.min(0, el.getBoundingClientRect().top - (document.getElementById('tour')?.offsetHeight || 0))); // 体験の案内の帯に隠れない所まで
 }

@@ -176,7 +176,7 @@ function Offcuts({ rows, where }) {
   if (by === 'dia') L.sort((a, b) => a.dia - b.dia || a.len - b.len || (a.d < b.d ? -1 : 1));
   return (
     <>
-      <h2>端材</h2>
+      <h2 id="offcut-part">端材</h2>
       <p className="sub">
         加工で残った長さは、切り終わると自動で入ります。次の加工では端材から先に使い、同じ長さの中では古いものから使ったとみなします。
       </p>

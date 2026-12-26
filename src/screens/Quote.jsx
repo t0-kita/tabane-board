@@ -179,12 +179,11 @@ function Slow({ r, q }) {
   const { st } = app, w = r.slow, nm = id => E.byId(st.machines, id).name;
   if (!w) return r.short.some(x => !x.arrive) ? '材料の届く日が分からないので、出せません' : '—';
   if (w.why === 'none' && !r.late) return 'なし';
-  const long = `（夜と休みを除いて${about(w.sec)}）`;
-  const text = w.why === 'none' ? `待ちは少なく、加工の時間で決まっています（${nm(w.m)}で${about(w.work)}）` : w.why === 'mat' ? (r.late ? `主に材料が届く日（${md(w.day)}）の待ちで遅れます` : `材料が届く日（${md(w.day)}）まで待ちます`) : r.late ? `主に${nm(w.m)}の待ちで遅れます${long}` : `${nm(w.m)}で待ちます${long}`;
-  const why = w.why === 'hold' ? '機械を止める予定が入っています。' : w.why !== 'queue' ? '' : w.own ? 'この見積のほかの加工が先です。' : w.site ? `「${nS(E.byId(st.sites, w.site))}」などの加工が先です。` : '';
+  const text = w.why === 'none' ? `待ちは少なく、加工の時間で決まっています（${nm(w.m)}で${about(w.work)}）` : w.why === 'mat' ? (r.late ? `主に材料が届く日（${md(w.day)}）の待ちで遅れます` : `材料が届く日（${md(w.day)}）まで待ちます`) : r.late ? `主に${nm(w.m)}の待ちで遅れます（夜と休みを除いて${about(w.sec)}）` : `${nm(w.m)}で${about(w.sec)}待ちます（夜と休みを除く）`;
+  const why = w.why === 'hold' ? '機械を止める予定が入っています。' : w.why !== 'queue' ? '' : w.own ? 'この見積のほかの加工が先に入っています。' : w.site ? `「${nS(E.byId(st.sites, w.site))}」などの加工が先に入っています。` : '';
   // 足りない材料があるときは、上の「材料が届けば」と別の話に見えないように、どの加工のことかを書く
   const after = r.short.some(x => x.jobId === w.last);
-  return w.why === 'mat' ? text : <>{after && '材料が届いたあと、'}{text}<br /><span className="sub">{r.short.length > 0 && !after && `一番遅く終わるのは${w.no}件目の「${q.items[w.no - 1].part}」で、材料は足りています。`}{why}{w.other?.length > 0 && `${w.other.map(nm).join('、')}でもできます。その間は空いています（機械は受注のあとに変えられます）。`}速さと段取りは仮の値です。</span></>;
+  return w.why === 'mat' ? text : <>{after && '材料が届いたあと、'}{text}<br /><span className="sub">{r.short.length > 0 && !after && `材料を待たない${w.no}件目の「${q.items[w.no - 1].part}」の加工です。`}{why}{w.other?.length > 0 && `${w.other.map(nm).join('、')}でもできます。その間は空いています（機械は受注のあとに変えられます）。`}</span></>;
 }
 // 受けてよいか。間に合うか → 材料 → ほかの現場の順
 export function Verdict({ r, q }) {
@@ -207,6 +206,7 @@ export function Verdict({ r, q }) {
       {noBuy.length > 0 && <p><a href="#party">取引先</a>で、この材料を扱う仕入れ先を登録すると、終わる見込みが出ます。</p>}
       {r.hurt.length > 0 && <p className="bad">受けると、{r.hurt.map(name).join('、')}が遅れます。</p>}
       {r.over && <p className="bad">荷台に載らない長さの加工があります。</p>}
+      {r.finish != null && <p className="sub">機械の速さと段取りは仮の値です。</p>}
     </>
   );
 }
@@ -305,9 +305,9 @@ export function QuoteOkDialog({ id }) {
         {q.until < st.date && <p className="bad">見積の有効期限（{md(q.until)}）が過ぎています。金額がこのままでよいか確かめてください。</p>}
         <div className="hrs"><label>出荷日<input type="date" min={st.date} value={f.date} onChange={e => change({ date: e.target.value })} /></label><label>出荷時刻<input type="time" value={f.due} onChange={e => change({ due: e.target.value })} /></label></div>
         <div aria-live="polite">{bad ? <p className="bad">{bad}</p> : r ? <><Verdict r={r} q={v} /><Gross r={r} /></> : <p>出荷日時は、今日以降を入れてください。</p>}</div>
-        <Err>{er}</Err>
         <p className="sub">現場と{q.items.length}件の加工を登録し、見積の金額をこの現場の売値にします。</p>
-        <div className="row"><button className="go">受注にする</button><button type="button" onClick={() => closeDlg('quoteOk')}>やめる</button></div>
+        {/* 中身が長くても、ボタンと断られた理由はいつも見えるようにする */}
+        <div className="dfoot"><Err>{er}</Err><div className="row"><button className="go">受注にする</button><button type="button" onClick={() => closeDlg('quoteOk')}>やめる</button></div></div>
       </form>
     </Dialog>
   );

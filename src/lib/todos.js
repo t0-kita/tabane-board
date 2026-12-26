@@ -1,7 +1,7 @@
 // 対応が必要なこと。上ほど先に手を付ける。t 見出し、s 説明、b ボタン、do 押したときにすること、tour 体験で枠を付ける名前
 import { act, go, goTo } from '../actions.js';
 import { E } from './engine.js';
-import { away, redoFirst, subFor, PRES, mt, nS } from './factory.js';
+import { away, redoFirst, subFor, PRES, mt, nS, stuckKey, stuckTxt, waitStop } from './factory.js';
 import { dayDiff, mins, num, md, youbi, mm, hm, dueTxt } from './format.js';
 import { app, openDlg } from '../store.js';
 import { tm, tmLogin } from '../teams.js';
@@ -110,13 +110,14 @@ export function todos(S) {
           });
       }
   const late = S.filter(x => x.key === 'late');
+  const stuck = late.length > 0 && app.stuck?.key === stuckKey(st, late), w = stuck && waitStop(st, late), then = f => () => Date.now() - app.stuck.at > 500 && f(); // 「順番を組み直す」の二度押しで、次のボタンまで押さないように
   if (late.length)
     T.push({
       t: `${late[0].s.name}${late.length > 1 ? `など${late.length}現場` : ''}が、出荷に${mins(late[0].late || 0)}遅れます`,
-      s: 'まだ始めていない加工だけを並べ替えます',
-      b: '順番を組み直す',
-      do: () => act.replan(),
-      tour: 'replan',
+      // 相談の行き先は「納期の回答」。いつなら出せるかの計算・回答書・了承の記録がそろっている
+      ...(stuck
+        ? { s: `組み直しても、遅れは減りません。${stuckTxt(w, late)}`, ...(w ? { b: '機械を見る', do: then(() => act.goM(w.m.id)) } : { b: '納期を回答する', do: then(() => openDlg('reply', { id: E.groupId(late[0].s) })) }) }
+        : { s: 'まだ始めていない加工だけを並べ替えます', b: '順番を組み直す', do: () => act.replan(late), tour: 'replan' }),
     });
   if (st.trucks.length) {
     const u = E.undispatched(st, st.date),

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { goTo, showPaper } from '../actions.js';
 import { E } from '../lib/engine.js';
 import { REPLY, SEE } from '../lib/env.js';
+import { isStuck } from '../lib/factory.js';
 import { hm, md, num, when, youbi } from '../lib/format.js';
 import { app, closeDlg, openDlg, tryDo, tryToast, useApp } from '../store.js';
 import { CardTable } from '../ui/CardTable.jsx';
@@ -143,7 +144,7 @@ export default function Reply() {
 export function ReplyDialog({ id }) {
   const { st } = useApp(), [fast, setFast] = useState(st.replyOk[id]?.fast || []), p = E.replyPlan(st, id, undefined, fast), last = p.prev || st.replies.at(-1);
   const [f, setF] = useState({ sales: last?.sales || '', desk: last?.desk || '', ono: p.prev?.ono || '', whys: {} }), [er, setEr] = useState('');
-  const s = p.sites[0], rev = E.revNow(st, id);
+  const s = p.sites[0], rev = E.revNow(st, id), tried = isStuck(st);
   if (!s) return null;
   const change = q => { setEr(''); setF({ ...f, ...q }); }, on = k => ({ value: f[k], onChange: e => change({ [k]: e.target.value }) });
   const c = E.byId(st.clients, s.client), wait = p.need && !p.ok;
@@ -194,7 +195,7 @@ export function ReplyDialog({ id }) {
                     )}
                     {r.ans && (['土', '日'].includes(youbi(r.ans.d)) || E.holiday(r.ans.d)) && <div className="bad">土日か祝日です。現場が受け取れるか確かめてください</div>}
                     {r.cond.map(c => <div key={c.k} className="bad">{condTxt(c, E.byId(st.clients, s.client)?.slack)}</div>)}
-                    {r.why && !r.cond.some(c => c.k === 'mat') && <div className="sub">加工の順番を組み直すと、早くなることがあります。回答する前に、<a href="#plan">加工の予定</a>の「同じ太さをまとめる」か、<a href="#board">ダッシュボード</a>の「順番を組み直す」を試してください。</div>}
+                    {r.why && !r.cond.some(c => c.k === 'mat') && <div className="sub">{tried ? '同じ太さの加工をまとめる' : '加工の順番を組み直す'}と、早くなることがあります。回答する前に、<a href="#plan">加工の予定</a>の「同じ太さをまとめる」{!tried && <>か、<a href="#board">ダッシュボード</a>の「順番を組み直す」</>}を試してください。</div>}
                   </>
                 )}
                 {r.why && (

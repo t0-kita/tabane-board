@@ -38,6 +38,7 @@ export const app = {
   ...boot(), // st：工場のデータ、fresh：初めて開いた、broken：保存データを読めなかった
   saveFailed: false,
   undo: null, // 1つ前の st
+  stuck: null, // 組み直しても遅れが減らないと分かったときの様子 { key, at }。人が何か変えたら null に戻す
   undoStop: '', // 元に戻すとき、PLCにも指示を出し直す機械
   toast: null, // { msg, canUndo, next, tone, hash：出した画面（移ったら nav.js の route() が消す） }
   dlg: {}, // 開いている小窓。名前 → 渡す値
@@ -92,6 +93,7 @@ export function saveSt() {
 export function snapshot() {
   app.undo = structuredClone(app.st);
   app.undoStop = '';
+  app.stuck = null;
 }
 // 状態を入れ替えて、保存して、知らせる
 export function commit(st, msg, next) {

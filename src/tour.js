@@ -56,7 +56,7 @@ export const tourAct = {
     if (app.plc) return;
     const was = app.st, keep = app.fresh ? null : was;
     app.tour = { keep, speed: app.speed };
-    Object.assign(app, { fresh: false, st: E.sample(today()), undo: null, speed: 0, machine: 'a1', toast: null });
+    Object.assign(app, { fresh: false, st: E.sample(today()), undo: null, speed: 0, machine: 'a1', toast: null, stuck: null });
     saveSt();
     closeDlg('intro');
     go('board');
@@ -86,6 +86,7 @@ export const tourAct = {
     if (view) go(view); // 知らせを移った先で見せるため、先に移る
     if (keep) {
       app.st = keep;
+      app.stuck = null;
       toast(`体験を終わり、元のデータと時計（${md(keep.date)} ${hm(keep.now)}）に戻しました`, false);
     } else if (!view) toast(`体験を終わりました。${speed ? '見本の時計が、また動き始めます' : '見本の時計は止まっています'}`, false);
     saveSt();

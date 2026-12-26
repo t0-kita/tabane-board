@@ -75,4 +75,18 @@ export const stockLens = extra => [...new Set([...E.LENS, ...extra])].sort((a, b
 export const nextG = (was, now, g) => (g === E.stdG(+was) ? E.stdG(+now) : g);
 // 現場の一番遅い加工が終わる時刻。材料待ちがあれば null
 export const lastFinish = (jobs, fc) => { const f = jobs.map(j => fc[j.id]); return f.some(t => t == null) ? null : Math.max(0, ...f); };
+// 組み直しても減らない、と覚えておく様子：遅れている現場・止まっている機械・日付。時計が進むだけでは変わらない
+export const stuckKey = (st, late) => [st.date, ...late.map(x => x.s.id).sort(), '|', ...st.machines.filter(m => m.stop).map(m => m.id)].join();
+// いまも、組み直しても減らないと分かっている様子のままか。覚えていないときは計算しない
+export const isStuck = st => {
+  if (!app.stuck) return false;
+  const fc = E.forecast(st), sh = E.shortages(st);
+  return app.stuck.key === stuckKey(st, st.sites.filter(s => E.siteStatus(st, s, fc, sh).key === 'late').map(s => ({ s })));
+};
+// 遅れている現場が待っている、止まった機械 { m, s：待っている現場 }
+export const waitStop = (st, late) => {
+  for (const { s } of late) for (const m of st.machines) if (m.stop && st.jobs.some(j => j.siteId === s.id && j.steps.some(x => x.machineId === m.id && x.done < j.count))) return { m, s };
+};
+// 組み直しても遅れが減らないときに、次にすること。w は waitStop() の結果
+export const stuckTxt = (w, late) => w ? `${w.m.name}が止まっていて、${nS(w.s)}の加工が待っています。いつ再開できるか確かめてください` : `いつなら出せるかを確かめて、${nS(late[0].s)}のお客様と相談してください`;
 export const siteJobs = (st, id) => st.jobs.filter(j => j.siteId === id);

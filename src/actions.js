@@ -5,7 +5,7 @@ import { ASK, withAsk } from './ask.js';
 import { openMove } from './dialogs/material.jsx';
 import { E } from './lib/engine.js';
 import { SEE } from './lib/env.js';
-import { mc, machineId, mt, nextTxt, planDay, setupTxt } from './lib/factory.js';
+import { mc, machineId, mt, nextTxt, planDay, setupTxt, stuckKey, stuckTxt, waitStop } from './lib/factory.js';
 import { hm, md, mondayOf, mins, num, today } from './lib/format.js';
 import { store, DRAFT, PLAN } from './lib/storage.js';
 import { app, emit, snapshot, saveSt, toast, commit, set, openDlg, tryToast, closeDlg, tryDo, fail } from './store.js';
@@ -96,9 +96,14 @@ const plain = {
     const n = E.capOf(j, E.stepOf(j, mc(id)));
     change(st => E.report(st, id, n), `${j.part}の${mc(id).name}を${n < j.count ? `${n}本まで` : ''}終わりにしました`);
   },
-  replan: () => {
+  // late：遅れている現場（todos.js から）。減らせないと分かったら、ダッシュボードの行を次にすることに替える（app.stuck）。
+  // 押す前には調べない。止まった機械を待つ現場でも、ほとんどは組み直しで遅れが減るので、見ただけでは決められない
+  replan: late => {
     const r = E.replan(app.st);
-    if (!r) return fail('遅れがこれより減る順番は見つかりません。加工を減らすか、出荷時刻を相談してください。');
+    if (!r) {
+      app.stuck = { key: stuckKey(app.st, late), at: Date.now() };
+      return fail(`遅れがこれより減る順番は見つかりません。${stuckTxt(waitStop(app.st, late), late)}。`);
+    }
     if (app.tour) app.tour.set = Math.round((r.setup.after.sec - r.setup.before.sec) / 60); // 体験の最後の文に出す（分）
     // 遅れを減らす代わりに段取り替えが増えることがあるので、必ず一緒に知らせる
     const { t, more } = setupTxt(r.setup);
@@ -185,6 +190,7 @@ const plain = {
     if (app.undo) {
       app.st = app.undo;
       app.undo = null;
+      app.stuck = null;
       for (const m of app.st.machines) m.want = app.plc && m.id === app.undoStop ? (m.stop ? 'stop' : 'run') : undefined;
       saveSt();
     }

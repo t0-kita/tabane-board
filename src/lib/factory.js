@@ -87,6 +87,6 @@ export const isStuck = st => {
 export const waitStop = (st, late) => {
   for (const { s } of late) for (const m of st.machines) if (m.stop && st.jobs.some(j => j.siteId === s.id && j.steps.some(x => x.machineId === m.id && x.done < j.count))) return { m, s };
 };
-// 組み直しても遅れが減らないときに、次にすること。w は waitStop() の結果
-export const stuckTxt = (w, late) => w ? `${w.m.name}が止まっていて、${nS(w.s)}の加工が待っています。いつ再開できるか確かめてください` : `いつなら出せるかを確かめて、${nS(late[0].s)}のお客様と相談してください`;
+// 組み直しても遅れが減らないときに、次にすること。w は waitStop() の結果。待っているのが見出しの現場でないときは、どの現場の話かを書く
+export const stuckTxt = (w, late) => w ? `${w.s.id === late[0].s.id ? `${w.m.name}が止まっていて、${nS(w.s)}の加工が待っています` : `遅れる${late.length}現場のうち、${nS(w.s)}は止まった${w.m.name}を待っています`}。いつ再開できるか確かめてください` : `いつなら出せるかを確かめて、${nS(late[0].s)}のお客様と相談してください`;
 export const siteJobs = (st, id) => st.jobs.filter(j => j.siteId === id);

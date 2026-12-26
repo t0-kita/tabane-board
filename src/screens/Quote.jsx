@@ -175,14 +175,16 @@ function Top({ r, q, stop, to }) {
 }
 
 // 終わりを決めている所。どこの待ちで遅れるか（間に合うときは、どこで待つか）を1つだけ
-function Slow({ r }) {
+function Slow({ r, q }) {
   const { st } = app, w = r.slow, nm = id => E.byId(st.machines, id).name;
   if (!w) return r.short.some(x => !x.arrive) ? '材料の届く日が分からないので、出せません' : '—';
   if (w.why === 'none' && !r.late) return 'なし';
   const long = `（夜と休みを除いて${about(w.sec)}）`;
   const text = w.why === 'none' ? `待ちは少なく、加工の時間で決まっています（${nm(w.m)}で${about(w.work)}）` : w.why === 'mat' ? (r.late ? `主に材料が届く日（${md(w.day)}）の待ちで遅れます` : `材料が届く日（${md(w.day)}）まで待ちます`) : r.late ? `主に${nm(w.m)}の待ちで遅れます${long}` : `${nm(w.m)}で待ちます${long}`;
   const why = w.why === 'hold' ? '機械を止める予定が入っています。' : w.why !== 'queue' ? '' : w.own ? 'この見積のほかの加工が先です。' : w.site ? `「${nS(E.byId(st.sites, w.site))}」などの加工が先です。` : '';
-  return w.why === 'mat' ? text : <>{text}<br /><span className="sub">{why}{w.other?.length > 0 && `${w.other.map(nm).join('、')}でもできます。その間は空いています（機械は受注のあとに変えられます）。`}速さと段取りは仮の値です。</span></>;
+  // 足りない材料があるときは、上の「材料が届けば」と別の話に見えないように、どの加工のことかを書く
+  const after = r.short.some(x => x.jobId === w.last);
+  return w.why === 'mat' ? text : <>{after && '材料が届いたあと、'}{text}<br /><span className="sub">{r.short.length > 0 && !after && `一番遅く終わるのは${w.no}件目の「${q.items[w.no - 1].part}」で、材料は足りています。`}{why}{w.other?.length > 0 && `${w.other.map(nm).join('、')}でもできます。その間は空いています（機械は受注のあとに変えられます）。`}速さと段取りは仮の値です。</span></>;
 }
 // 受けてよいか。間に合うか → 材料 → ほかの現場の順
 export function Verdict({ r, q }) {
@@ -196,7 +198,7 @@ export function Verdict({ r, q }) {
         <dt>希望の出荷</dt>
         <dd>{dueAbs(q)}{r.late && r.off ? <span className="bad">（工場が休みの日です）</span> : null}<br /><span className="sub">結束と積み込みに、その前の{mins(r.prep)}を取っています</span></dd>
         <dt>一番長い待ち</dt>
-        <dd><Slow r={r} /></dd>
+        <dd><Slow r={r} q={q} /></dd>
         {r.sorted && <><dt>順番の入れ替え</dt><dd>{when1 && `${when1}、`}加工の順番を組み直せば、すべて間に合います{r.less && `（${E.byId(st.machines, r.slow.m).name}の待ちが減ります）`}<br /><span className="sub">受注のあと、ダッシュボードから組み直せます</span></dd></>}
         {r.extra != null && <><dt>残業</dt><dd>毎日{hm(r.extra)}まで残業すれば、{when1 && `${when1}、`}間に合います</dd></>}
         <dt>足りない材料</dt>

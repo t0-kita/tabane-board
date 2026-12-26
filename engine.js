@@ -1291,7 +1291,7 @@
   }
   // 見積の終わりを決めている所。一番遅く終わる加工を、今から順にたどり、一番長く待つ所を1つ返す
   // why：mat＝材料が届く日（day）、queue＝その機械（m）で先に入っている加工（site＝その現場、own＝同じ見積の加工）、hold＝機械を止める予定、none＝待ちは少ない（m＝一番長くかかる機械、work＝その時間）
-  // sec＝待ち（働く時間の秒）、other＝同じ工程ができて、待つ間ずっと空いている機械
+  // sec＝待ち（働く時間の秒）、other＝同じ工程ができて、待つ間ずっと空いている機械、last＝一番遅く終わる加工のid、no＝それが見積の何件目か（checkQuote が足す）
   const WAIT_MIN = 30 * 60; // これより短い待ちは、機械を名指ししない
   function quoteWait(st, mine, fc, segs) {
     const j = mine.reduce((a, x) => (fc[x.id] > fc[a.id] ? x : a)), l = [], holds = holdsOf(st);
@@ -1304,14 +1304,14 @@
       at = run.at(-1).t1;
     }
     const top = l.reduce((a, x) => (x.sec > a.sec ? x : a)), site = j.siteId;
-    if (top.sec < WAIT_MIN) { const w = l.filter(x => x.m).reduce((a, x) => (x.work > a.work ? x : a)); return { why: 'none', sec: top.sec, m: w.m, work: w.work }; }
-    if (top.why === 'mat') return top;
+    if (top.sec < WAIT_MIN) { const w = l.filter(x => x.m).reduce((a, x) => (x.work > a.work ? x : a)); return { why: 'none', sec: top.sec, m: w.m, work: w.work, last: j.id }; }
+    if (top.why === 'mat') return { ...top, last: j.id };
     const { m, sec, a, b } = top, cut = (x, y) => workBetween(st, Math.max(a, x), Math.min(b, y)), by = {};
     for (const x of segs) if (x.m === m && x.t0 < b && x.t1 > a) { const k = byId(st.jobs, x.id).siteId; by[k] = (by[k] || 0) + cut(x.t0, x.t1); }
     const stop = id => holds.filter(h => (h.id === 'all' || h.id === id) && h.a < b && h.b > a).reduce((n, h) => n + cut(h.a, h.b), 0);
     const [k, n] = Object.entries(by).sort((x, y) => y[1] - x[1])[0] || ['', 0], me = byId(st.machines, m);
     const other = me.kind === 'hand' ? [] : st.machines.filter(x => x !== me && x.kind === me.kind && x.on && !x.stop && x.status !== 'lost' && j.dia <= x.max && canDo(st, x.op, x.id) && !stop(x.id) && !segs.some(y => y.m === x.id && y.t0 < b && y.t1 > a)).map(x => x.id);
-    return stop(m) > n ? { why: 'hold', m, sec, other } : { why: 'queue', m, sec, site: k, own: k === site, other };
+    return stop(m) > n ? { why: 'hold', m, sec, other, last: j.id } : { why: 'queue', m, sec, site: k, own: k === site, other, last: j.id };
   }
   // 今の予定の最後に入れてみて、受けてよいかを調べる。st は変えない
   // finish＝終わる見込み、late＝希望の日時に遅れるか（分からなければ null）、sorted＝順番を組み直せば全部間に合うか、
@@ -1332,6 +1332,7 @@
     const hurt = st.sites.filter(x => !x.shippedAt && end(fc, x.id) > readyAt(st, x) && end(was, x.id) <= readyAt(st, x)).map(x => x.id);
     const better = late || (known && hurt.length) ? replan(c) : null, sorted = !!better && better.after === 0;
     const slow = known ? quoteWait(c, mine, fc, segs) : null;
+    if (slow) slow.no = mine.findIndex(j => j.id === slow.last) + 1;
     let less = false;
     if (sorted && late && slow.why === 'queue') {
       const s2 = [], f = forecast(better.state, s2), w = quoteWait(better.state, mine.map(j => byId(better.state.jobs, j.id)), f, s2);

@@ -1521,6 +1521,7 @@ test('見積の判断：終わりを決めている待ちを1つ出す。夜や�
   // 同じ見積の中の、先に入れた加工を待つ
   const own = empty(), q = one({ count: 5000 }), c = E.checkQuote(own, { ...q, items: [q.items[0], one({}).items[0]] });
   assert.deepEqual([c.slow.why, c.slow.own], ['queue', true]);
+  assert.equal(c.slow.no, 2);
   // 同じ工程ができる機械が空いていれば添える。担当者ができない機械は出さない
   const two = empty(), ring = { siteId: s.id, part: 'b', shape: 'L', dia: 13, g: 'SD295', dims: [2400, 300], count: 1500 };
   E.receive(two, 13, 6000, 9000, '', '入庫', 'SD295');
@@ -1533,7 +1534,7 @@ test('見積の判断：終わりを決めている待ちを1つ出す。夜や�
   const m = empty();
   m.stock = []; m.orders = [];
   const v = E.checkQuote(m, one({ dia: 13, dims: [2500] }));
-  assert.deepEqual([v.late, v.slow.why, v.slow.day], [true, 'mat', v.short[0].arrive]);
+  assert.deepEqual([v.late, v.slow.why, v.slow.day, v.slow.last], [true, 'mat', v.short[0].arrive, v.short[0].jobId]);
   assert.equal(E.checkQuote(m, one({ g: 'SD490' })).slow, null);
 });
 

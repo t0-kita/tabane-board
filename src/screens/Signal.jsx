@@ -6,7 +6,7 @@ import { mc, machs } from '../lib/factory.js';
 import { num } from '../lib/format.js';
 import { ToScope } from '../help/Scope.jsx';
 import { S, live, sigCfg, sigNow, sigSave } from '../lib/signals.js';
-import { openDlg, set, toast, useApp } from '../store.js';
+import { openDlg, set, pickMachine, toast, useApp } from '../store.js';
 import { Err, Pick } from '../ui/bits.jsx';
 import { CardTable } from '../ui/CardTable.jsx';
 import { Field } from '../ui/Field.jsx';
@@ -47,7 +47,7 @@ export default function Signal() {
       <h1>機械の信号</h1>
       <p>機械を制御するPLCの、どの番地に何が入っているかを決めます。「いまの値」を機械の動きと見比べて、合っているかを確かめられます。</p>
       {on ? null : <p className="sub">ここでは、見本のPLCの値を見せています。変えた内容は、画面を閉じると元に戻ります。本物の機械にはつながりません。</p>}
-      <Pick label="機械" items={ids.map(x => [x, mc(x).name])} value={id} onPick={x => { setErr({}); set({ machine: x }); }} />
+      <Pick label="機械" items={ids.map(x => [x, mc(x).name])} value={id} onPick={x => { setErr({}); pickMachine(x); }} />
       <p className="sub">機械を増やす・減らすときは、<a href="#process">工程・機械</a>で変えます。</p>
       {cfg ? <Body key={id} id={id} cfg={cfg} err={err} save={save} /> : <p className="sub">読み込んでいます。</p>}
     </>

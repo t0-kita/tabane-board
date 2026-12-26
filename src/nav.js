@@ -19,9 +19,15 @@ const ALIAS = { staff: ['member', 'staff-part'], place: ['truck', 'place-part'],
 const VIEWS = new Set(['board', ...Object.values(TABS).flat().map(x => x[0])]);
 export const tabOf = v => Object.keys(TABS).find(g => TABS[g].some(x => x[0] === v)) || v;
 
+// アドレスの #以降 → [画面, 画面の中の場所]
+const at = hash => {
+  const [h, part] = ALIAS[hash.slice(1)] || [hash.slice(1)];
+  return [VIEWS.has(h) && (h !== 'notify' || app.plc) ? h : 'board', part];
+};
 export function route() {
-  const hash = location.hash.slice(1), [h, part] = ALIAS[hash] || [hash];
-  flushSync(() => set({ view: VIEWS.has(h) && (h !== 'notify' || app.plc) ? h : 'board', asking: false, ...(part === 'offcut-part' && { loc: 'all' }), dlg: app.dlg.lost ? { lost: app.dlg.lost } : {} }));
+  const [view, part] = at(location.hash);
+  flushSync(() => set({ view, asking: false, ...(app.toast && at(app.toast.hash)[0] !== view && { toast: null }), // 前の画面で出した知らせは消す。見えていない画面の操作を「元に戻す」で取り消さないように
+    ...(part === 'offcut-part' && { loc: 'all' }), dlg: app.dlg.lost ? { lost: app.dlg.lost } : {} }));
   const el = part && document.getElementById(part);
   if (!el) return;
   el.scrollIntoView();

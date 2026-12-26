@@ -24,6 +24,15 @@ function tourNext() {
     g: l.done ? '全部そろいました。枠の付いたボタンで出荷すると、納品書ができます。' : `本当は、束に付けた絵符のQRコードを読み取り機で読みます。体験では、枠の付いたボタンを順に押してください（あと${l.rest.length}束）。`,
   };
 }
+// 体験の始めより遅れが増えたときの理由。材料が届いた時に調べた結果（E.laterBy）を文にする
+function laterTxt(late) {
+  const { by, late: first } = app.tour;
+  if (!by || late !== by.late || late <= first) return '';
+  const { st } = app, j = E.byId(st.jobs, by.job), site = id => nS(E.byId(st.sites, id));
+  const n = by.from ? `${site(by.site)}の遅れが${mins(by.from)}から${mins(by.to)}に増えました。` : `${site(by.site)}が${mins(by.to)}遅れるようになりました。`;
+  const got = `材料が届いたので、待っていた${site(j.siteId)}の加工（D${j.dia}）${by.more ? 'など' : ''}が予定に入り`;
+  return by.op ? `${got}ました。${mc(by.m).name}と${mc(by.m2).name}は同じ${by.op}さんが受け持つため、${n}` : `${got}、${n}`;
+}
 export function tourAt() {
   const { st, view } = app, sh = E.stockRows(st).filter(r => r.short), un = sh.find(r => r.short > r.ordered), late = E.lateness(st).late;
   if (mc('b1')?.stop)
@@ -36,7 +45,8 @@ export function tourAt() {
     return { n: 2, v: 'buy', q: `[data-tour="arrive-${o?.id}"]`, t: `${mt(sh[0])}が届くと、止まっていた加工を始められます`, s: '体験なので、今日届いたことにします。枠の付いた「届いた」を押してください。' };
   }
   if (app.tour.on) return tourNext();
-  if (late) return { n: 3, v: 'board', q: '#v-board [data-tour=replan]', t: `このままだと、出荷に${mins(late)}遅れます`, s: '機械と材料がそろったので、終わる時刻を計算し直しました。まだ始めていない加工の順番を変えれば、間に合うかもしれません。「順番を組み直す」を押してください。' };
+  const why = laterTxt(late);
+  if (late) return { n: 3, v: 'board', q: '#v-board [data-tour=replan]', t: `このままだと、出荷に${mins(late)}遅れます`, s: why ? `${why}「順番を組み直す」を押して、取り戻しましょう。` : '機械と材料がそろったので、終わる時刻を計算し直しました。まだ始めていない加工の順番を変えれば、間に合うかもしれません。「順番を組み直す」を押してください。' };
   return { n: 4, v: 'board', ok: ['機械を再開', '材料を入庫', '出荷に間に合う'], t: 'すべての現場が、出荷に間に合うようになりました', s: `「出荷に間に合うか」の赤い部分が消えました。${app.tour.set ? `段取り替えの時間は、約${mins(Math.abs(app.tour.set) * 60)}${app.tour.set < 0 ? '減りました' : '増えましたが、それも計算に入れています'}。` : ''}${BEHIND}` };
 }
 
@@ -50,6 +60,7 @@ export const tourAct = {
     saveSt();
     closeDlg('intro');
     go('board');
+    app.tour.late = E.lateness(app.st).late; // 始めの遅れ。途中で増えたら、その理由を案内に出す
     emit();
     // 初めての人は、もともと見本を見ているので、時計の表示が変わるときだけ知らせる
     if (keep) toast(`見本の工場に切り替えました。時計も見本の時刻（${hm(app.st.now)}）です。体験が終わると、元のデータに戻ります`, false);
@@ -66,19 +77,19 @@ export const tourAct = {
     for (let i = 0; i < 1440 && !jobsDone(c); i++) E.advance(c, 60);
     Object.assign(app, { st: c, undo: null });
     saveSt();
+    if (jobsDone(c)) go('load'); // 知らせを移った先で見せるため、先に移る
     toast(jobsDone(c) ? `時間が進み、${hm(c.now)}になりました。加工は終わっています` : '加工がまだ終わりません。機械の状況を確かめてください', false);
-    if (jobsDone(c)) go('load');
   },
   end: view => {
     const { keep, speed } = app.tour;
     Object.assign(app, { tour: null, speed, undo: null });
+    if (view) go(view); // 知らせを移った先で見せるため、先に移る
     if (keep) {
       app.st = keep;
       toast(`体験を終わり、元のデータと時計（${md(keep.date)} ${hm(keep.now)}）に戻しました`, false);
     } else if (!view) toast(`体験を終わりました。${speed ? '見本の時計が、また動き始めます' : '見本の時計は止まっています'}`, false);
     saveSt();
     emit();
-    if (view) go(view);
     if (view === 'quote') toast(`${keep ? '元のデータに戻しました。' : ''}日付や本数を変えると、「受けてよいか」がその場で変わります`, false, ['このアプリについて', 'about']);
   },
 };

@@ -5,7 +5,7 @@ import { act } from '../actions.js';
 import { E } from '../lib/engine.js';
 import { shown, machineId, mc, nextTxt, statusName, redoFirst, nS, site, REASONS, opList, away, PRES, spec } from '../lib/factory.js';
 import { mins, num, md, dueTxt } from '../lib/format.js';
-import { useApp, openDlg, set, tryToast, toast, app, commit, fail } from '../store.js';
+import { useApp, openDlg, set, pickMachine, tryToast, toast, app, commit, fail } from '../store.js';
 import { Shape } from '../ui/Shape.jsx';
 import { Field } from '../ui/Field.jsx';
 import { Stat, Icon } from '../ui/bits.jsx';
@@ -49,7 +49,7 @@ export default function Machine() {
     <>
       <div className="pick" role="group" aria-label="機械">
         {list.map(x => (
-          <button key={x.id} className="mb" onClick={() => set({ machine: x.id, asking: false })} aria-pressed={x.id === mid}>
+          <button key={x.id} className="mb" onClick={() => pickMachine(x.id)} aria-pressed={x.id === mid}>
             <span>{x.name}</span>
             <Stat m={x} />
           </button>

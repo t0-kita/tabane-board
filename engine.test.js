@@ -1645,7 +1645,12 @@ test('体験は、どの日に開いても最後まで進む', () => {
   for (let i = 0, d = '2026-12-20'; i < 30; i++, d = E.addDays(d, 1)) {
     let st = R.sample(d);
     assert.ok(E.lateness(st).late > 0, d);
-    E.resume(st, 'b1'); E.orderAll(st); for (const o of [...st.orders]) E.arrive(st, o.id);
+    E.resume(st, 'b1'); E.orderAll(st);
+    const was = structuredClone(st); for (const o of [...st.orders]) E.arrive(st, o.id);
+    // 入庫すると遅れが増える。体験の案内に出す理由：切断機と切曲機 1号を同じ人が受け持つため
+    const by = E.laterBy(was, st);
+    assert.deepEqual([E.tagNo(E.byId(st.jobs, by.job)), by.site, by.op, by.m, by.m2, Math.round(by.sec / 60), by.more], ['0009', 's1', '佐藤', 'c1', 'a1', 11, false], d);
+    assert.equal(by.sec, E.lateness(st).late - E.lateness(was).late, d);
     st = E.replan(st).state;
     assert.equal(E.lateness(st).late, 0, d);
     E.autoRuns(st, st.date);
@@ -1656,6 +1661,19 @@ test('体験は、どの日に開いても最後まで進む', () => {
     E.ship(st, 's1');
     assert.ok(s.shippedAt <= s.due, d);
   }
+});
+
+test('待っていた加工が予定に入って遅れが増えた理由：掛け持ちと言うのは、確かめたときだけ', () => {
+  const mk = f => { const a = R.sample('2026-12-26'); E.resume(a, 'b1'); f(a); const b = structuredClone(a); E.receive(b, 19, 5500, 56, '', '入庫', 'SD345'); assert.ok(!E.shortages(b).length); return [a, b]; };
+  // 切断機を別の人が受け持てば、遅れは増えない
+  const [a, b] = mk(st => { E.byId(st.machines, 'c1').op = '鈴木'; });
+  assert.ok(E.lateness(b).late <= E.lateness(a).late);
+  assert.equal(E.laterBy(a, b), null);
+  // 同じ機械を取り合って遅れたときは、担当者のせいにしない
+  const [c, d] = mk(st => { st.multi = 1; const w = st.jobs.find(j => E.tagNo(j) === '0009'), m = E.byId(st.machines, 'a1'); w.steps = [{ machineId: 'a1', done: 0, prog: 0 }]; st.machines.forEach(x => { x.queue = x.queue.filter(id => id !== w.id); }); m.queue.splice(1, 0, w.id); });
+  const r = E.laterBy(c, d);
+  assert.ok(r.sec > 60);
+  assert.deepEqual([r.job, r.site, r.op], [c.jobs.find(j => E.tagNo(j) === '0009').id, 's1', undefined]);
 });
 
 test('古い保存データ：休みは増えず、新しい設定は初めの値になる', () => {

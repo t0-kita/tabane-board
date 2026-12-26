@@ -45,8 +45,8 @@ export function NextDayDialog() {
     try { E.nextDay(c, date); } catch (x) { return setEr(x.message); }
     app.rday = '';
     closeDlg('nextDay');
+    go('board'); // 知らせを移った先で見せるため、先に移る
     commit(c, `${md(c.date)}の${hm(c.now)}になりました`);
-    go('board');
   };
   return (
     <Dialog name="nextDay" aria-labelledby="ndH">

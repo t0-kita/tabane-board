@@ -39,7 +39,7 @@ export const app = {
   saveFailed: false,
   undo: null, // 1つ前の st
   undoStop: '', // 元に戻すとき、PLCにも指示を出し直す機械
-  toast: null, // { msg, canUndo, next, tone }
+  toast: null, // { msg, canUndo, next, tone, hash：出した画面（移ったら nav.js の route() が消す） }
   dlg: {}, // 開いている小窓。名前 → 渡す値
   paper: null, // 小窓で見せている書類
   print: null, // 紙に出す中身
@@ -121,16 +121,20 @@ export function tryToast(change, msg) {
 
 let timer;
 // next＝[ボタンの名前, 画面]。終わったあとに続けてすること
+// 知らせは、出した画面だけで見せる。移った先で見せたいときは、go() を先に呼んでから出す
 export function toast(msg, canUndo = true, next, bad = false) {
   const ng = bad || (/ません|できません|ください。$/.test(msg) && !/ました/.test(msg)) || /ませんでした/.test(msg);
   const ok = !ng && /ました/.test(msg);
   clearTimeout(timer);
-  if (!ng) timer = setTimeout(() => set({ toast: null }), 8000); // うまくいかなかった知らせは、✕を押すか次の知らせが出るまで残す
-  set({ toast: { msg, canUndo, next: app.tour ? null : next, tone: ng ? 'ng' : ok ? 'ok' : '', at: Date.now() } });
+  if (!ng) timer = setTimeout(() => set({ toast: null }), 8000); // うまくいかなかった知らせは、✕を押すか、次の知らせが出るか、画面を移るまで残す
+  set({ toast: { msg, canUndo, next: app.tour ? null : next, tone: ng ? 'ng' : ok ? 'ok' : '', at: Date.now(), hash: location.hash } });
 }
 
-// うまくいかなかった知らせ。文の形にたよらず赤くして、✕を押すまで残す
+// うまくいかなかった知らせ。文の形にたよらず赤くする。8秒では消さない
 export const fail = msg => toast(msg, false, undefined, true);
+
+// 画面の中で見る機械を替える。前の機械の知らせは、画面を移ったときと同じように消す
+export const pickMachine = id => set({ machine: id, asking: false, ...(id !== app.machine && { toast: null }) });
 
 export const openDlg = (name, props = {}) => set({ dlg: { ...app.dlg, [name]: props } });
 export function closeDlg(name) {

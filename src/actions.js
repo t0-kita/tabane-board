@@ -114,7 +114,9 @@ const plain = {
     if (!app.tour) return openDlg('arrive', { id });
     const o = E.byId(app.st.orders, id);
     change(st => E.arrive(st, id), arrived);
-    if (o) { app.tour.got = { o, toast: app.toast }; emit(); }
+    app.tour.by = E.laterBy(app.undo, app.st); // 遅れが増えたら、その理由（体験の案内に出す）
+    if (o) app.tour.got = { o, toast: app.toast };
+    emit();
   },
   // 体験中は、小窓を出さずにその行の本数で発注する
   orderOne: r => {

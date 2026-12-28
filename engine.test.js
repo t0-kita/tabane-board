@@ -2588,6 +2588,31 @@ test('納期回答書：余裕は残りの加工の日数まで。最短の日�
   assert.deepEqual([p.rows[0].cond.map(c => c.k), p.rows[0].ans.d, p.rows[0].alt], [['car'], st.date, null]);
 });
 
+test('束の分け方の1行：最後の束だけ違うとき、1束だけのとき、分納で番号が飛ぶとき', () => {
+  const t = o => E.bundleTxt({ id: 'j7', len: 1000, dia: 13, ...o });
+  assert.equal(t({ count: 60, per: 20 }), '20本×3束（0007-1〜0007-3）');
+  assert.equal(t({ count: 52, per: 20 }), '20本×2束と、端数12本×1束（0007-1〜0007-3）');
+  assert.equal(t({ count: 60, per: 39 }), '39本×1束と、端数21本×1束（0007-1〜0007-2）');
+  assert.equal(t({ count: 60, per: 60 }), '60本×1束（0007）');
+  assert.equal(t({ count: 1200 }), '1,200本×1束（0007）');
+  assert.equal(t({ count: 32, per: 20, nos: [1, 3], of: 3 }), '20本×1束と、端数12本×1束（0007-1、0007-3）');
+  assert.equal(t({ count: 12, per: 20, nos: [3], of: 3 }), '12本×1束（0007-3）');
+  for (const j of E.sample('2026-12-25').jobs) assert.ok(E.bundleTxt(j).includes(E.bundles(j)[0].tag));
+});
+
+test('曲げの内法直径：鋼種と太さで決まり、倍率が変わる鋼種替えだけに印を付ける', () => {
+  const k = g => E.DIAS.map(d => E.bendOf(d, g).k), at = (kind, a, b) => E.changeOf({ kind, setup: 300, setShape: 180, setSame: 60 }, a, b).pin, j = (dia, shape, g) => ({ dia, shape, g });
+  assert.deepEqual(E.DIAS, [10, 13, 16, 19, 22, 25]); // D29以上を足すときは、SD490 の6dも足す
+  for (const g of ['SD295', 'SD345']) assert.deepEqual(k(g), [3, 3, 3, 4, 4, 4]);
+  for (const g of ['SD390', 'SD490']) assert.deepEqual(k(g), [5, 5, 5, 5, 5, 5]);
+  assert.equal(E.bendOf(13, 'SD295').mm, 39);
+  assert.deepEqual(at('bend', j(22, 'L', 'SD345'), j(22, 'U', 'SD390')), [4, 5]);
+  assert.equal(at('bend', j(13, 'L', 'SD295'), j(13, 'L', 'SD345')), undefined); // 倍率は同じ
+  assert.equal(at('bend', j(19, 'L', 'SD345'), j(22, 'L', 'SD390')), undefined); // 太さが違えば、鋼種の注意は出さない
+  assert.equal(at('cut', j(22, 'L', 'SD345'), j(22, 'L', 'SD390')), undefined);
+  assert.equal(at('auto', j(13, 'I', 'SD345'), j(13, 'L', 'SD390')), undefined);
+});
+
 test('段取り替え：前の加工と比べて、太さ替え・形替え・替えなしの時間を使い分ける', () => {
   const m = { kind: 'bend', setup: 300, setShape: 180, setSame: 60 }, j = (dia, shape, g = 'SD295') => ({ dia, shape, g }), at = (m, a, b) => { const x = E.changeOf(m, a, b); return [x.k, x.sec, x.mix]; };
   assert.deepEqual(at(m, null, j(13, 'L')), ['dia', 300, false]);

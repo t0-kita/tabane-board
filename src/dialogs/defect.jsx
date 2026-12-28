@@ -25,6 +25,7 @@ export function DefectDialog({ id, mid, at = 'work' }) {
   const change = p => { setEr(''); setF({ ...f, ...p }); };
   const j = E.byId(st.jobs, f.jobId), heats = E.heatsOf(st, j).heats, most = Math.floor(j.len / 100) * 100, none = f.why === '本数ちがい', mid2 = j.steps.findIndex(s => s.machineId === f.mid) > 0, rest = mid2 ? (f.rest ?? 'part') : f.rest === 'part' ? 'keep' : (f.rest ?? 'keep'); // 曲げなら、切った物が残っているのが普通
   const value = { jobId: f.jobId, mid: f.mid, n: readNum(f.n), why: f.why, at: f.at, heat: f.heat, to: none ? rest : f.to, len: readNum(f.len), plc: !!app.plc };
+  const done = E.stepOf(j, mc(f.mid)).done, step = d => change({ n: String(Math.min(done, Math.max(1, Math.round(value.n || 0) + d))) }); // 手袋でも押しやすい、−1と＋1
   const submit = e => {
     e.preventDefault();
     const er = tryDo(c => E.addDefect(c, value), `不良${f.n}本を記録し、作り直しに足しました`);
@@ -50,7 +51,16 @@ export function DefectDialog({ id, mid, at = 'work' }) {
         ) : (
           <label>加工<select value={f.jobId} onChange={e => change(init(e.target.value))}>{L.map(x => <option key={x.id} value={x.id}>{E.tagNo(x)} {x.part}（{nS(site(x))}）</option>)}</select></label>
         )}
-        {!first && <label>不良の本数<input type="number" inputMode="numeric" min="1" max={E.stepOf(j, mc(f.mid)).done} value={f.n} onChange={e => change({ n: e.target.value })} /></label>}
+        {!first && (
+          <div>
+            <label htmlFor="dfN">不良の本数</label>
+            <div className="pm">
+              <button type="button" aria-label="1本減らす" disabled={!(value.n > 1)} onClick={() => step(-1)}>−1</button>
+              <input id="dfN" type="number" inputMode="numeric" min="1" max={done} value={f.n} onChange={e => change({ n: e.target.value })} />
+              <button type="button" aria-label="1本増やす" disabled={value.n >= done} onClick={() => step(1)}>＋1</button>
+            </div>
+          </div>
+        )}
         <fieldset>
           <legend>理由</legend>
           <Pick label="理由" items={E.DEFECT.map(x => [x, x])} value={f.why} onPick={why => change({ why })} />
@@ -88,8 +98,7 @@ export function DefectDialog({ id, mid, at = 'work' }) {
           )}
         </div>
         <p className="sub">納品書と請求書の本数は変わりません。</p>
-        <Err>{er}</Err>
-        <div className="row"><button className="go">記録する</button><button type="button" onClick={() => closeDlg('defect')}>やめる</button></div>
+        <div className="dfoot"><Err>{er}</Err><div className="row"><button className="go">記録する</button><button type="button" onClick={() => closeDlg('defect')}>やめる</button></div></div>
       </form>
     </Dialog>
   );

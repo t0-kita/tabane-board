@@ -140,3 +140,7 @@ input.mnm{width:150px;font-weight:700}
 @media(max-width:760px){.tnow{display:block;width:max-content;font-size:11px;line-height:1.3;padding:0 6px;margin:0}}
 #v-about .flow a{display:inline-block}#v-about .flow .lk{font-size:inherit;color:LinkText}
 .dfoot{position:sticky;bottom:-24px;margin:12px -24px -24px;padding:12px 24px 24px;background:var(--bg);border-top:1px solid var(--line)}.dfoot .row{margin:0}dialog:has(.dfoot){scroll-padding-bottom:100px}
+/* 手袋をしたまま押す所（機械の状況と、不良を記録する小窓） */
+.glv .row button,.glv .q .first,.glv .row input,.dff button,.dff input,.dff select{min-height:60px}.glv .grip{min-height:60px;width:52px}.glv .row,.dff .row,.dff .pick{gap:14px}.glv .row{margin-top:16px}.glv .q li{padding:12px 0}
+.pm input{appearance:textfield}.pm input::-webkit-inner-spin-button{display:none}.pm{display:grid;grid-template-columns:76px minmax(0,1fr) 76px;gap:14px;max-width:340px}.pm button{padding:0;font-size:20px;font-weight:700}.pm input{text-align:center;font-size:22px;font-weight:700}
+@media(max-width:360px){.glv .go{padding-inline:12px}.glv .halt{padding-inline:8px;gap:4px}}

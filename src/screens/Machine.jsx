@@ -11,18 +11,22 @@ import { Field } from '../ui/Field.jsx';
 import { Stat, Icon } from '../ui/bits.jsx';
 import { track } from '../ui/drag.js';
 
+// 同じ太さでも、鋼種で曲げの大きさが変わるときの一言
+const pinTxt = (c, j) => (c?.pin ? `曲げの内法直径も、${c.pin.map(k => `${k}d（${num(k * j.dia)}mm）`).join('から')}に変わります。` : '');
 // 手が空いている機械の、次の加工。始められないときは理由と、次にすること
 function Next({ m }) {
-  const n = E.nextUp(app.st, m.id);
+  const n = E.nextUp(app.st, m.id), c = n && !n.why && E.changeOf(m, m.last, n.job);
   return (
     <>
       {m.stop && n && !n.why ? '再開すると、' : ''}
       {nextTxt(n)}
-      {n && !n.why && E.changeOf(m, m.last, n.job).mix ? <span className="bad">前と同じ太さで、鋼種が違います。材料の取り違えに注意してください。</span> : null}
+      {c?.mix ? <span className="bad">前と同じ太さで、鋼種が違います。材料の取り違えに注意してください。{pinTxt(c, n.job)}</span> : null}
       {n?.mat ? <> {n.mat.left ? <a href="#buy">発注を見る</a> : <a href="#stock">在庫を見る</a>}</> : null}
     </>
   );
 }
+// 押すと行が消えて、下のボタンが上がってくる。知らせが出た直後の二度押しで、別のボタンを押さないようにする。キーボードと読み取り機（detail が 0）と、右に離してある「止める」は、いつでも受け付ける
+const calm = e => { if (e.detail && !e.target.closest('.far') && app.toast && Date.now() - app.toast.at < 500) { e.preventDefault(); e.stopPropagation(); } };
 export default function Machine() {
   const { st, asking, plc, ro } = useApp(), [gap, setGap] = useState({}); // gap：再開したあと、行の上に空ける高さ
   const list = shown(),
@@ -35,6 +39,7 @@ export default function Machine() {
     only = plc === 'ok' && ro[mid],
     man = plc === 'ok' && m.man && j && !m.stop, // PLCから本数を読めない
     chk = !m.stop && m.status !== 'lost' && j && st.first.on && step.set?.chk && !step.first && (plc ? step.done < j.count : E.waitFirst(st, m)), // 初品の確認
+    bend = j && j.shape !== 'I' && ['bend', 'auto'].includes(m.kind) && E.bendOf(j.dia, j.g), // 曲げの大きさ。曲げる機械だけに出す
     left = j && E.capOf(j, step) - step.done;
   // 再開すると見出しの行数などが変わり、下のボタンが上がってくる。二度押しで別のボタンを押さないように、押した行を画面の同じ位置に留める
   const resume = e => {
@@ -77,7 +82,9 @@ export default function Machine() {
               {['run', 'setup'].includes(m.status) && E.shareOf(st, m) > 1 ? <span className="bad">{m.op}さんが{st.machines.filter(x => x.op === m.op && ['run', 'setup'].includes(x.status)).length}台を掛け持ち中（時間は{num(E.shareOf(st, m), 1)}倍）<br /></span> : null}
               切断長 {num(j.len)}mm、<span style={{ whiteSpace: 'nowrap' }}>できた本数 {num(step.done)}本</span>{m.setupLeft > 0 ? `、段取り中${E.CHANGE[step.set?.k] ? `（${E.CHANGE[step.set.k]}）` : ''}` : ''}
               {step.ng ? <><br />不良 {num(step.ng)}本（作り直しに足しました）</> : null}
-              {step.set?.mix ? <span className="bad"><br />前の加工と同じ太さで、鋼種が違います。材料の取り違えに注意してください。</span> : null}
+              {step.set?.mix ? <span className="bad"><br />前の加工と同じ太さで、鋼種が違います。材料の取り違えに注意してください。{pinTxt(step.set, j)}</span> : null}
+              {bend ? <><br />曲げの内法直径 {num(bend.mm)}mm（{bend.k}d）</> : null}
+              <br />束の分け方 {E.bundleTxt(j).split(/(?<=、)|(?=（)/).map((t, i) => <span key={i} style={{ whiteSpace: 'nowrap' }}>{t}<wbr /></span>)}
             </div>
             {j.from?.length ? <div>材料 {[...Map.groupBy(j.from, f => `${f.place}の${f.len / 1000}m`)].map(([k, l]) => { const sum = l => l.reduce((a, f) => a + f.bars, 0), again = sum(l.filter(f => f.again)); return `${k} × ${num(sum(l))}本${again ? `（うち作り直し${num(again)}本）` : ''}`; }).join('、')}{offs.length ? <><br /><span className="sub">端材は、{[...Map.groupBy(offs, x => x.d)].map(([d, l]) => `${d ? `${md(d)}に戻した分` : '戻した日の記録がない分'}${num(l.reduce((a, x) => a + x.bars, 0))}本`).join('、')}（古いものから使ったとみなした推定）</span></> : null}</div> : null}
           </div>
@@ -227,12 +234,12 @@ export default function Machine() {
     </>
   );
   return (
-    <>
+    <div className="glv" onClickCapture={calm}>
       {mhead}
       {hand && j && !m.stop && <HandReport key={m.id} id={m.id} />}
       <Scan />
       {mqueue}
-    </>
+    </div>
   );
 }
 

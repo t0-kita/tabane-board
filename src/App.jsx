@@ -5,7 +5,7 @@ import { act, go } from './actions.js';
 import Signal from './screens/Signal.jsx';
 import { SkillDialog, NextDayDialog, PaperDialog, LostDialog, AskDialog } from './dialogs/common.jsx';
 import { ArriveDialog, MoveDialog, ScrapDialog, OrderDialog } from './dialogs/material.jsx';
-import { DefectDialog } from './dialogs/defect.jsx';
+import { DefectDialog, FixDialog } from './dialogs/defect.jsx';
 import { TraceDialog } from './dialogs/trace.jsx';
 import Defect from './screens/Defect.jsx';
 import Stops from './screens/Stops.jsx';
@@ -53,7 +53,7 @@ import { useApp, openDlg, set } from './store.js';
 import { tourAt, tourAct, tourEnd } from './tour.js';
 
 const SCREENS = { board: Board, quote: Quote, order: Order, import: Import, reply: Reply, revise: Revise, tags: Tags, stock: Stock, buy: Buy, lots: Lots, dues: Dues, log: Log, machine: Machine, defect: Defect, stops: Stops, oee: Oee, plan: Plan, cars: Plan, load: Load, notes: Notes, bills: Bills, result: Result, cost: Cost, yield: Yield, member: Member, process: Process, signal: Signal, truck: Truck, party: Party, price: Price, calendar: Calendar, notify: Notify, backup: Backup, word: Word, about: About };
-const DIALOGS = { defect: DefectDialog, trace: TraceDialog, reply: ReplyDialog, agree: AgreeDialog, told: ToldDialog, retag: RetagDialog, site: SiteDialog, split: SplitDialog, load: LoadDialog, bill: BillDialog, billNg: BillNgDialog, pay: PayDialog, skip: SkipDialog, due: DueDialog, send: SendDialog, sell: SellDialog, quoteOk: QuoteOkDialog, quoteNg: QuoteNgDialog, run: RunDialog, job: JobDialog, group: GroupDialog, event: EventDialog, ics: IcsDialog, move: MoveDialog, order: OrderDialog, scrap: ScrapDialog, arrive: ArriveDialog, skill: SkillDialog, nextDay: NextDayDialog, paper: PaperDialog, why: WhyDialog, intro: IntroDialog, lost: LostDialog, ask: AskDialog };
+const DIALOGS = { defect: DefectDialog, fix: FixDialog, trace: TraceDialog, reply: ReplyDialog, agree: AgreeDialog, told: ToldDialog, retag: RetagDialog, site: SiteDialog, split: SplitDialog, load: LoadDialog, bill: BillDialog, billNg: BillNgDialog, pay: PayDialog, skip: SkipDialog, due: DueDialog, send: SendDialog, sell: SellDialog, quoteOk: QuoteOkDialog, quoteNg: QuoteNgDialog, run: RunDialog, job: JobDialog, group: GroupDialog, event: EventDialog, ics: IcsDialog, move: MoveDialog, order: OrderDialog, scrap: ScrapDialog, arrive: ArriveDialog, skill: SkillDialog, nextDay: NextDayDialog, paper: PaperDialog, why: WhyDialog, intro: IntroDialog, lost: LostDialog, ask: AskDialog };
 
 export function App() {
   const { st, view, dlg, plc, saveFailed } = useApp(), busy = plc === 'busy', off = !!plc && plc !== 'wait';

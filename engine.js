@@ -185,14 +185,19 @@
   }
 
   // ---- 不良の記録 ----
-  // st.defects {id, d, t, jobId, mid（見つけた工程）, op, n, why, at（first＝初品、work＝加工中、check＝検品）, heat, to（scrap＝くず、cut＝短く切って端材、keep＝本数ちがいで、切っていない材料が残っている、part＝本数ちがいで、前の工程まで済んだ物が残っている、''＝本数ちがいで、物も材料もない）, len}
+  // st.defects {id, d, t, jobId, mid（見つけた工程）, op, n, why, at（first＝初品、work＝加工中、check＝検品、site＝出荷したあとに現場）, heat, to（scrap＝くず、cut＝短く切って端材、keep＝本数ちがいで、切っていない材料が残っている、part＝本数ちがいで、前の工程まで済んだ物が残っている、''＝本数ちがいで、物も材料もない）, len}
   // 良品の本数（step.done）から引くので、同じ加工の残りの本数が増える。step.ng＝その工程で引いた本数（PLCの本数は、不良も数えたまま）
-  const DEFECT = ['寸法', '角度', 'きず', '曲げ割れ', '本数ちがい', '太さ・鋼種の取り違え'], FOUND = { first: '初品', work: '加工中', check: '検品' };
+  const DEFECT = ['寸法', '角度', 'きず', '曲げ割れ', '本数ちがい', '太さ・鋼種の取り違え'], FOUND = { first: '初品', work: '加工中', check: '検品', site: '現場' };
+  // 現場で見つかった不良（at が 'site'）だけが持つもの：ours（工場の不良か。yes・no・tbd＝分からない）, fee（費用の負担。own＝自社、client＝先方、tbd＝未定）, madeOn（作った日）
+  const OURS = { yes: 'はい', no: 'いいえ', tbd: '分からない' }, FEE = { own: '自社', client: '先方', tbd: '未定' };
+  // 工場の不良でない物（運び込んだあとの曲がりなど）は、不良率と再発の数に入れない。費用をだれが持つかとは別に決める
+  const ownBad = x => x.ours !== 'no';
   // plc＝PLCにつないでいるとき。機械は待たずに動くので、だめだった初品も機械の本数に入る（まだ数えていなくても、これから入る）
-  function addDefect(st, { jobId, mid, n, why, at, heat = '', to = 'scrap', len = 0, plc = false }) {
+  function addDefect(st, { jobId, mid, n, why, at, heat = '', to = 'scrap', len = 0, plc = false, ours = 'tbd', fee = 'tbd' }) {
     const j = byId(st.jobs, jobId), i = j ? j.steps.findIndex(s => s.machineId === mid) : -1, site = j && byId(st.sites, j.siteId);
     if (i < 0) throw new Error('加工と工程を選んでください。');
-    if (site.shippedAt) throw new Error('出荷が終わった加工は、ここでは記録できません。');
+    if (site.shippedAt) { if (at !== 'site') throw new Error('出荷が終わった加工は、見つけた所を「現場」にして記録してください。'); return siteDefect(st, j, site, { mid, n, why, heat, ours, fee }); }
+    if (at === 'site') throw new Error('「現場」は、出荷が終わった加工だけで選べます。');
     if (bundles(j).some(u => site.load[u.key])) throw new Error('積み込んだ束があります。先に降ろしてください。');
     if (!DEFECT.includes(why)) throw new Error('不良の理由を選んでください。');
     if (!Object.hasOwn(FOUND, at)) throw new Error('見つけた所を選んでください。');
@@ -225,6 +230,64 @@
     st.defects.push(rec);
     return rec;
   }
+  // 現場で見つかった不良を、あと何本記録できるか
+  const siteLeft = (st, j) => j.count - st.defects.reduce((a, x) => a + (x.jobId === j.id && x.at === 'site' ? x.n : 0), 0);
+  // 出荷したあとに、現場で見つかった不良。記録だけを残し、できた本数・在庫・出荷の記録は動かさない。mid は、原因と思う工程
+  function siteDefect(st, j, site, { mid, n, why, heat, ours, fee }) {
+    const left = siteLeft(st, j);
+    if (!DEFECT.includes(why)) throw new Error('不良の理由を選んでください。');
+    if (left < 1) throw new Error('この加工は、出荷した全部の本数を記録しています。');
+    if (!Number.isInteger(n) || n < 1 || n > left) throw new Error(`不良の本数は、1〜${left}の整数で入れてください。`);
+    if (!Object.hasOwn(OURS, ours)) throw new Error('工場の不良かどうかを選んでください。');
+    if (!Object.hasOwn(FEE, fee)) throw new Error('費用の負担を選んでください。');
+    // 作った日と担当は、その工程の記録から引く。担当が2人以上なら、だれの分かは決められない
+    const of = f => st.records.filter(r => r.machineId === mid && f(r.jobId)), own = of(id => id === j.id), l = own.length ? own : of(id => tagNo(byId(st.jobs, id)) === tagNo(j)), ops = [...new Set(l.map(r => r.op).filter(Boolean))];
+    const rec = { id: ++st.defSeq, d: st.date, t: st.now, jobId: j.id, mid, op: ops.length === 1 ? ops[0] : '', n, why, at: 'site', heat: heatOk(heat), to: '', len: 0, ours, fee, madeOn: l.reduce((a, r) => (r.d > a ? r.d : a), '') || site.shippedOn };
+    st.defects.push(rec);
+    return rec;
+  }
+  // k＝'ours' か 'fee'
+  function setSiteBad(st, id, k, v) {
+    const x = byId(st.defects, id), list = { ours: OURS, fee: FEE }[k];
+    if (x?.at !== 'site') throw new Error('あとから選び直せるのは、現場で見つかった不良だけです。');
+    if (!list || !Object.hasOwn(list, v)) throw new Error('選び直す中身がちがいます。');
+    x[k] = v;
+  }
+  // ---- 再発を防ぐ対策 ----
+  // st.defects[].fix {no（同じ対策をまとめる番号）, m4（原因の4M）, cause（一言）, what（対策）, who（担当）, due（期限）, done（済んだ日。まだなら ''）, seq（済みにしたときの、最後の不良の番号）}
+  // 1つの対策を何件かの不良に付けたときは、同じ中身を同じ no で持つ。直すときは、同じ no の全部を直す
+  const M4 = ['人', '機械', '材料', '方法'];
+  const fixMates = (st, id) => { const x = byId(st.defects, id); return x ? x.fix ? st.defects.filter(y => y.fix?.no === x.fix.no) : [x] : []; };
+  // 同じ理由・同じ機械で、まだ対策のない不良（自分は除く）
+  const fixSame = (st, id) => { const x = byId(st.defects, id); return x ? st.defects.filter(y => y.id !== id && !y.fix && ownBad(y) && y.why === x.why && y.mid === x.mid) : []; };
+  // 対策が済んだあとに出た不良か。同じ日なら、記録した順で決める。現場で見つかった物は、作った日で決める（対策の前に作った物は、再発ではない）
+  const afterFix = (f, x) => !!f.done && ownBad(x) && (x.madeOn ? x.madeOn > f.done : x.d > f.done || (x.d === f.done && x.id > f.seq));
+  // 対策が済んでから、同じ理由・同じ機械で出た不良の件数
+  const fixAgain = (st, x) => x.fix?.done ? st.defects.filter(y => y.why === x.why && y.mid === x.mid && afterFix(x.fix, y)).length : 0;
+  // 済んだあとにまた出た不良に付けた、次の対策。いくつもあれば最後のもの
+  const nextFix = (st, x) => st.defects.findLast(y => y.fix && y.fix.no !== x.fix.no && y.why === x.why && y.mid === x.mid && afterFix(x.fix, y))?.fix || null;
+  // fix が null なら、対策を消す
+  function setFix(st, ids, fix) {
+    const L = [...new Set(ids.flatMap(id => fixMates(st, id)))].sort((a, b) => a.id - b.id);
+    if (!L.length) throw new Error('対策を付ける不良を選んでください。');
+    if (!fix) { for (const x of L) delete x.fix; return null; }
+    if (L.some(x => x.why !== L[0].why || x.mid !== L[0].mid)) throw new Error('まとめて付けられるのは、同じ理由・同じ機械の不良だけです。');
+    const t = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), old = L.find(x => x.fix)?.fix, last = L.reduce((a, x) => ((x.madeOn || x.d) > a ? x.madeOn || x.d : a), '');
+    const f = { no: old ? old.no : L[0].id, m4: fix.m4, cause: t(fix.cause, 60), what: t(fix.what, 100), who: t(fix.who, 20), due: fix.due, done: fix.done || '', seq: old && old.done === (fix.done || '') ? old.seq : st.defSeq };
+    if (!M4.includes(f.m4)) throw new Error('原因を、人・機械・材料・方法から選んでください。');
+    if (!f.what) throw new Error('対策を入れてください。');
+    if (!f.who) throw new Error('担当を入れてください。');
+    if (!okDate(f.due)) throw new Error('期限を選んでください。');
+    if (f.done && (!okDate(f.done) || f.done > st.date)) throw new Error('済んだ日は、今日までの日付を選んでください。');
+    if (f.done && f.done < last) throw new Error('済んだ日が、不良が出た日より前です。済んだあとに出た不良には、新しい対策を書いてください。');
+    if (L.some(x => afterFix(f, x))) throw new Error('済んだあとに出た不良には、新しい対策を書いてください。');
+    if (f.due < last) throw new Error('期限を、不良が出た日より前にはできません。');
+    for (const x of L) x.fix = { ...f };
+    return f;
+  }
+  // 期限を過ぎた対策。同じ対策は1つにまとめる
+  const lateFixes = st => [...new Map(st.defects.filter(x => ownBad(x) && x.fix && !x.fix.done && x.fix.due < st.date).map(x => [x.fix.no, x])).values()].sort((a, b) => (a.fix.due < b.fix.due ? -1 : 1));
+
   // 不良1件でかかったおおよその額。材料（端材にした分は引く）と、そこまでの工程の機械と人
   // その加工で実際に出した材料の、1tあたりの単価。長さの違う材料を混ぜたときは、使った割合でならす。未登録しかなければ null
   function issuedTon(st, j) {
@@ -234,16 +297,19 @@
   function defectYen(st, x) {
     const j = byId(st.jobs, x.jobId), i = j.steps.findIndex(s => s.machineId === x.mid);
     const p = issuedTon(st, j) ?? 0;
-    const work = j.steps.slice(x.to === 'part' ? i : 0, i + (x.at === 'first' ? 0 : 1)).reduce((a, s) => { const m = byId(st.machines, s.machineId); return a + x.n * stdOf(m, j) * (m.rate || 0) / 3600; }, 0);
+    const work = j.steps.slice(x.to === 'part' ? i : 0, x.at === 'site' ? undefined : i + (x.at === 'first' ? 0 : 1)) // 現場の物は、全部の工程が済んでいる
+      .reduce((a, s) => { const m = byId(st.machines, s.machineId); return a + x.n * stdOf(m, j) * (m.rate || 0) / 3600; }, 0);
     return (['keep', 'part'].includes(x.to) ? 0 : x.n) * (j.len - (x.len || 0)) / 1e6 * WEIGHT[j.dia] * p + work;
   }
-  // from 日からの不良。made＝切った本数（最初の工程でできた本数。不良も入る）
-  function defectSum(st, from) {
-    const l = st.defects.filter(x => x.d >= from), n = l.reduce((a, x) => a + x.n, 0);
+  // from 日からの不良。made＝切った本数（最初の工程でできた本数。不良も入る）。数えるのは own に合うものだけで、list には全部入れる
+  // 現場の不良は前の日に作った物なので、作った本数より多くなることがある。そのときは率を出さない
+  function defectSum(st, from, own = ownBad) {
+    const list = st.defects.filter(x => x.d >= from), l = list.filter(own), n = l.reduce((a, x) => a + x.n, 0);
     const made = st.records.reduce((a, r) => a + (r.d >= from && byId(st.jobs, r.jobId)?.steps[0].machineId === r.machineId ? r.n : 0), 0) + l.reduce((a, x) => a + (x.extra && byId(st.jobs, x.jobId).steps[0].machineId === x.mid ? 1 : 0), 0);
     const by = f => [...Map.groupBy(l, f)].map(([k, v]) => ({ k, n: v.reduce((a, x) => a + x.n, 0) })).sort((a, b) => b.n - a.n);
-    const rate = (a, key) => a.map(x => { const made = st.records.reduce((s, r) => s + (r.d >= from && r[key] === x.k ? r.n : 0), 0) + l.filter(y => y.extra && y[key === 'op' ? 'op' : 'mid'] === x.k).length; return { ...x, made, rate: made ? x.n / made : null }; });
-    return { list: l, n, made, rate: made ? n / made : null, yen: l.reduce((a, x) => a + defectYen(st, x), 0), why: by(x => x.why), at: by(x => x.at), mid: rate(by(x => x.mid), 'machineId'), op: rate(by(x => x.op), 'op') };
+    const rate = (a, key) => a.map(x => { const made = st.records.reduce((s, r) => s + (r.d >= from && r[key] === x.k ? r.n : 0), 0) + l.filter(y => y.extra && y[key === 'op' ? 'op' : 'mid'] === x.k).length; return { ...x, made, rate: made >= x.n ? x.n / made : null }; });
+    const again = l.filter(x => st.defects.some(y => y.fix && y.why === x.why && y.mid === x.mid && afterFix(y.fix, x))).length; // 対策が済んだあとに、また出たもの
+    return { list, other: list.reduce((a, x) => a + (ownBad(x) ? 0 : x.n), 0), none: l.filter(x => !x.fix).length, again, n, made, rate: made && made >= n ? n / made : null, yen: l.reduce((a, x) => a + defectYen(st, x), 0), why: by(x => x.why), at: by(x => x.at), mid: rate(by(x => x.mid), 'machineId'), op: rate(by(x => x.op).filter(x => x.k), 'op') };
   }
 
   // ---- 入荷の記録とヒート番号 ----
@@ -1069,7 +1135,7 @@
   function siteCost(st, site, plans) {
     if (site.cost && !site.cost.miss.length) return site.cost;
     const jobs = st.jobs.filter(j => j.siteId === site.id), miss = new Set(), r = { mat: 0, work: 0, real: 0, used: 0 };
-    const ng = st.defects.reduce((a, x) => a + (jobs.some(j => j.id === x.jobId) ? defectYen(st, x) : 0), 0);
+    const ng = st.defects.reduce((a, x) => a + (x.at !== 'site' && jobs.some(j => j.id === x.jobId) ? defectYen(st, x) : 0), 0);
     const lost = own => st.revs.filter(r => (r.why === REV_WHY[2]) === own).flatMap(r => r.rows).reduce((a, x) => { const j = x.k === 'void' && jobs.find(j => j.id === x.job); return j ? a + defectYen(st, { jobId: j.id, mid: j.steps.at(-1).machineId, at: 'check', n: x.n, to: x.to, len: x.len }) : a; }, 0), chg = lost(false), chgOwn = lost(true); // 設計変更で要らなくなった物にかかった額。chgOwn＝こちらの誤りの分（お客様に請求できない）
     plans ||= planPending(st).plans;
     for (const j of jobs) { const c = jobCost(st, j, plans); for (const k in r) r[k] += c[k]; for (const x of c.miss) miss.add(x); }
@@ -2048,7 +2114,7 @@
   const OEE_MIN = 2 * 3600; // 仕事があった時間がこれより短ければ「目安」（仮）
   // 設備総合効率。load＝仕事があった時間（空き・昼休み・予定した停止は外す）、time×perf×good＝all
   function oee(st, from) {
-    const days = [...st.days.filter(d => d.date >= from).map(d => d.work), dayWork(st)], bad = defectSum(st, from).mid;
+    const days = [...st.days.filter(d => d.date >= from).map(d => d.work), dayWork(st)], bad = defectSum(st, from, x => x.at !== 'site').mid; // 現場の不良は、作った日の働きなので入れない
     return st.machines.filter(m => m.kind !== 'hand').map(m => {
       const w = k => days.reduce((a, d) => a + (d[m.id]?.[k] || 0), 0), l = stopsOf(st, m, from), net = f => l.filter(f).reduce((a, e) => a + e.t1 - e.t0 - inRest(st, e), 0);
       const run = w('run'), parts = [['加工', run, 'run'], ['段取り', w('setup'), 'setup'], ['初品の確認待ち', w('check'), 'setup'], ['材料待ち', w('material'), 'material'], ['前の工程待ち', w('wait'), 'material'], ['機械の問題', net(e => isTrouble(e.reason)), 'stop'], ['そのほかの停止', net(e => !isTrouble(e.reason)), 'stop'], ['加工の途中で運転OFF', w('pause'), 'stop']].map(([k, sec, c]) => ({ k, sec, c })).filter(x => x.sec > 0);
@@ -3110,6 +3176,7 @@
     for (const a of c.replies.flatMap(r => [...(r.skips || []), r.skip || {}])) if (a.d > st.start) a.d = st.start; // 直した出荷日は残るので、了承の記録も残す
     c.replyOk = {};
     c.defects = [];
+    c.defSeq = 0;
     c.events = c.events.filter(e => e.date >= c.date);
     syncHours(c);
     c.now = c.hours.open;
@@ -3607,7 +3674,7 @@
   const APP = 'efu-board';
   const makeBackup = (st, at) => JSON.stringify({ app: APP, at, state: st });
   // 人が入れる文字の欄。画面では必ず esc() する。これ以外の欄に < > " があるファイルは、作り変えられたものとみなして断る
-  const TEXT = new Set(['name', 'addr', 'tel', 'bank', 'person', 'mail', 'heat', 'cert', 'part', 'driver', 'title', 'why', 'reason', 'p', 'place', 'op', 'ops', 'vendor', 'truck', 'client', 'to', 'incl', 'sales', 'desk', 'ono', 'draw']);
+  const TEXT = new Set(['name', 'addr', 'tel', 'bank', 'person', 'mail', 'heat', 'cert', 'part', 'driver', 'title', 'why', 'reason', 'p', 'place', 'op', 'ops', 'vendor', 'truck', 'client', 'to', 'incl', 'sales', 'desk', 'ono', 'draw', 'cause', 'what', 'who']);
   // バックアップの中身を確かめ、今の形にそろえて返す。だめなら理由を投げる
   function readBackup(text) {
     let b;
@@ -3648,7 +3715,15 @@
       for (const f of st.sends) { if (![f.on, f.made].every(okDate) || !accOk(f.payer) || !f.rows.every(r => accOk(r.acc)) || f.total !== f.rows.reduce((a, r) => a + r.yen, 0)) bad(); zengin(f); }
       if (!st.machines.every(m => /^[a-z]\d{1,6}$/.test(m.id) && (m.kind === 'hand' || (Object.hasOwn(KINDS, m.kind) && MAKERS.includes(m.maker)))) || M.size !== st.machines.length || !st.machines.some(m => m.kind !== 'hand' && m.on)) bad();
       if (!st.machines.every(m => [m.setup, m.setShape, m.setSame].every(n => Number.isInteger(n) && n >= 0 && n <= 7200) && (!m.last || (WEIGHT[m.last.dia] && Object.hasOwn(SHAPES, m.last.shape) && GRADES.includes(m.last.g)))) || !st.jobs.every(j => j.steps.every(s => !s.set || (Number.isInteger(s.set.sec) && s.set.sec >= 0)))) bad();
-      if (!st.defects.every(x => J.has(x.jobId) && M.has(x.mid) && okDate(x.d) && Number.isInteger(x.n) && x.n > 0 && DEFECT.includes(x.why) && Object.hasOwn(FOUND, x.at) && ['scrap', 'cut', 'keep', 'part', ''].includes(x.to) && Number.isInteger(x.len) && x.len >= 0) || !Number.isInteger(st.defSeq) || ![st.first.on, st.first.auto].every(x => typeof x === 'boolean') || !st.jobs.every(j => [j.redo ?? 0, j.more ?? 0, ...j.steps.map(s => s.ng ?? 0)].every(n => Number.isInteger(n) && n >= 0) && (j.more ?? 0) <= j.count)) bad();
+      if (!st.defects.every(x => J.has(x.jobId) && M.has(x.mid) && okDate(x.d) && Number.isInteger(x.n) && x.n > 0 && DEFECT.includes(x.why) && Object.hasOwn(FOUND, x.at) && ['scrap', 'cut', 'keep', 'part', ''].includes(x.to) && Number.isInteger(x.len) && x.len >= 0 && (x.at === 'site' ? Object.hasOwn(OURS, x.ours) && Object.hasOwn(FEE, x.fee) && okDate(x.madeOn) && !!byId(st.sites, byId(st.jobs, x.jobId).siteId)?.shippedAt : x.ours === undefined && x.fee === undefined && x.madeOn === undefined)) || !Number.isInteger(st.defSeq) || ![st.first.on, st.first.auto].every(x => typeof x === 'boolean') || !st.jobs.every(j => [j.redo ?? 0, j.more ?? 0, ...j.steps.map(s => s.ng ?? 0)].every(n => Number.isInteger(n) && n >= 0) && (j.more ?? 0) <= j.count)) bad();
+      const fx = new Map();
+      if (!st.defects.every(x => {
+        const f = x.fix;
+        if (f === undefined) return true;
+        const key = JSON.stringify([x.why, x.mid, f.m4, f.cause, f.what, f.who, f.due, f.done, f.seq]), same = fx.get(f.no) ?? key;
+        fx.set(f.no, same);
+        return Number.isInteger(f.no) && Number.isInteger(f.seq) && M4.includes(f.m4) && [f.cause, f.what, f.who].every(v => typeof v === 'string') && f.what !== '' && f.who !== '' && okDate(f.due) && (f.done === '' || okDate(f.done)) && same === key;
+      }) || new Set(st.defects.map(x => x.id)).size !== st.defects.length) bad();
       if (!Number.isInteger(st.offDays) || st.offDays < 1 || st.offDays > 365 || !(st.moves || []).every(m => !m.off || (WEIGHT[m.dia] && okDate(m.d) && Number.isFinite(m.qty) && Number.isFinite(m.len) && (m.k === undefined || ['use', 'back', 'scrap'].includes(m.k)) && (m.from === undefined || okDate(m.from)) && (m.yen === undefined || (Number.isInteger(m.yen) && m.yen >= 0))))) bad();
       if (!st.machines.every(m => has(J, m.cur) && m.queue.every(i => J.has(i)))) bad();
       if (!st.sites.every(s => has(C, s.client) && has(T, s.truck)) || !st.orders.every(o => has(V, o.vendor)) || !st.runs.every(x => T.has(x.truck) && x.sites.every(i => S.has(i)))) bad();
@@ -3662,6 +3737,6 @@
     return { at: b.at, st };
   }
 
-  const api = { bundleTxt, bendOf, bundleTrace, findTrace, oee, OEE_MIN, skipReply, sellAll, revNow, sellLog, revScrap, groupId, REV_WHY, revLock, canVoid, revDay, revsOf, revCheck, revise, specOf, SCRAP_WHY, OFF_RUN, offAges, setOffDays, scrapOff, offFlow, scrapPrice, offGrow, offFrom, redoFirst, stopSum, TROUBLE, FEW, DEFECT, FOUND, FIRST, addDefect, defectYen, defectSum, capOf, waitFirst, okFirst, CHANGE, changeOf, changes, setupSum, byPlan, laterBy, groupPlan, useGroup, DELAY, groupId, replyCtx, replyPlan, okReply, makeReply, agreeReply, replySlips, lastReply, yieldSum, scrapYen, yieldTip, orphans, setLotVendor, SKIP_WHY, skipLot, skipped, unskipLot, sendRows, confirmAcc, accAsk, DUE_NG, lotYen, dueGroups, dueCalc, makeDue, dropDue, waiting, sendDay, bankOff, ACC_KIND, bankKana, setAcc, accMiss, makeSend, cancelSend, zengin, zenginBytes, TAG, BILL_NG, rebill, reTxt, billAfter, billAgain, PAY_DAYS, PAY_M, PAY_GAP, payLimit, isLate, FEE_MAX, dayTxt, closeOf, payDue, termsTxt, closings, owed, unpaid, overdue, addPay, dropPay, rewind, prepOf, stdOf, secReal, setSpan, HAND, leftOf, lotsOf, heatText, setLot, setHeat, heatsOf, workBetween, supply, nextUp, holiday, isOff, setCal, readyAt, shareOf, makeQuote, quoteDate, quoteWait, quoteLast, quoteNeeds, quoteLeft, quoteSoon, quoteUntil, quoteMoney, EXTRAS, acceptQuote, loseQuote, reopenQuote, checkQuote, quoteKg, quoteItem, GRADES, stdG, matName, planEvents, makeIcs, setMin, dropJob, makeBackup, readBackup, unbilled, monthEnd, setBillTo, makeBill, cancelBill, setSell, sellOf, grossOf, jobCost, siteCost, askQty, setAsk, toIssue, issuePo, splitSite, siteName, groupOf, order, setJob, waysOf, started, setRun, removeRun, autoRuns, runCheck, runsOf, runDone, undispatched, dayOf, setEvent, removeEvent, bundles, bundleCount, parseTag, setBundleKg, setPer, loadState, loadTag, unloadTag, turnTrip, ship, noteOf, setOwn, setSite, setTruck, removeTruck, loadOf, haul, haulFor, addParty, setParty, removeParty, clientFor, partyOf, setBuy, addItem, setPrice, removeItem, offers, offerFor, barYen, orderYen, arrivalDate, setArrival, reorder, coef, canDo, secOf, measured, setSkill, adoptCoef, hoursOf, syncHours, setOver, nextWorkDay, personDay, presence, parseAttendance, staffFor, importAttendance, routeFor, routeError, KINDS, MAKERS, setProcess, report, ALARMS, PLC_ALARM, plcApply, DAY, addDays, validDate, dueAt, parseDue, dayWork, nextDay, WEIGHT, DIAS, LENS, SHAPES, DT, OPEN, CLOSE, cutLength, checkSpec, planBars, jobWeight, jobDone, jobRatio, stepOf, byId, advance, forecast, shortages, siteStatus, addJob, moveFirst, receive, sample, totals, stop, resume, replan, lateness, planPending, addOffcut, KEEP, upgrade, lineOf, stockRows, orderAll, arrive, cancelOrder, takeOut, countStock, transfer, placeName, addPlace, renamePlace, removePlace, parseList, parseTime, siteFor, tagNo };
+  const api = { bundleTxt, bendOf, bundleTrace, findTrace, oee, OEE_MIN, skipReply, sellAll, revNow, sellLog, revScrap, groupId, REV_WHY, revLock, canVoid, revDay, revsOf, revCheck, revise, specOf, SCRAP_WHY, OFF_RUN, offAges, setOffDays, scrapOff, offFlow, scrapPrice, offGrow, offFrom, redoFirst, stopSum, TROUBLE, FEW, DEFECT, FOUND, FIRST, M4, OURS, FEE, ownBad, siteLeft, setSiteBad, setFix, fixMates, fixSame, fixAgain, nextFix, lateFixes, addDefect, defectYen, defectSum, capOf, waitFirst, okFirst, CHANGE, changeOf, changes, setupSum, byPlan, laterBy, groupPlan, useGroup, DELAY, groupId, replyCtx, replyPlan, okReply, makeReply, agreeReply, replySlips, lastReply, yieldSum, scrapYen, yieldTip, orphans, setLotVendor, SKIP_WHY, skipLot, skipped, unskipLot, sendRows, confirmAcc, accAsk, DUE_NG, lotYen, dueGroups, dueCalc, makeDue, dropDue, waiting, sendDay, bankOff, ACC_KIND, bankKana, setAcc, accMiss, makeSend, cancelSend, zengin, zenginBytes, TAG, BILL_NG, rebill, reTxt, billAfter, billAgain, PAY_DAYS, PAY_M, PAY_GAP, payLimit, isLate, FEE_MAX, dayTxt, closeOf, payDue, termsTxt, closings, owed, unpaid, overdue, addPay, dropPay, rewind, prepOf, stdOf, secReal, setSpan, HAND, leftOf, lotsOf, heatText, setLot, setHeat, heatsOf, workBetween, supply, nextUp, holiday, isOff, setCal, readyAt, shareOf, makeQuote, quoteDate, quoteWait, quoteLast, quoteNeeds, quoteLeft, quoteSoon, quoteUntil, quoteMoney, EXTRAS, acceptQuote, loseQuote, reopenQuote, checkQuote, quoteKg, quoteItem, GRADES, stdG, matName, planEvents, makeIcs, setMin, dropJob, makeBackup, readBackup, unbilled, monthEnd, setBillTo, makeBill, cancelBill, setSell, sellOf, grossOf, jobCost, siteCost, askQty, setAsk, toIssue, issuePo, splitSite, siteName, groupOf, order, setJob, waysOf, started, setRun, removeRun, autoRuns, runCheck, runsOf, runDone, undispatched, dayOf, setEvent, removeEvent, bundles, bundleCount, parseTag, setBundleKg, setPer, loadState, loadTag, unloadTag, turnTrip, ship, noteOf, setOwn, setSite, setTruck, removeTruck, loadOf, haul, haulFor, addParty, setParty, removeParty, clientFor, partyOf, setBuy, addItem, setPrice, removeItem, offers, offerFor, barYen, orderYen, arrivalDate, setArrival, reorder, coef, canDo, secOf, measured, setSkill, adoptCoef, hoursOf, syncHours, setOver, nextWorkDay, personDay, presence, parseAttendance, staffFor, importAttendance, routeFor, routeError, KINDS, MAKERS, setProcess, report, ALARMS, PLC_ALARM, plcApply, DAY, addDays, validDate, dueAt, parseDue, dayWork, nextDay, WEIGHT, DIAS, LENS, SHAPES, DT, OPEN, CLOSE, cutLength, checkSpec, planBars, jobWeight, jobDone, jobRatio, stepOf, byId, advance, forecast, shortages, siteStatus, addJob, moveFirst, receive, sample, totals, stop, resume, replan, lateness, planPending, addOffcut, KEEP, upgrade, lineOf, stockRows, orderAll, arrive, cancelOrder, takeOut, countStock, transfer, placeName, addPlace, renamePlace, removePlace, parseList, parseTime, siteFor, tagNo };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

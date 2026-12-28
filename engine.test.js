@@ -1985,6 +1985,8 @@ test('時間だけ最初に戻す：見本のままなら、作り直した見�
       for (const u of c.jobs.filter(j => j.siteId === id).flatMap(E.bundles)) { try { E.loadTag(c, id, u.tag); } catch { E.turnTrip(c, id); E.loadTag(c, id, u.tag); } }
       E.ship(c, id);
     }
+    const bad = c.jobs.find(j => j.siteId === 's1');
+    E.addDefect(c, { jobId: bad.id, mid: bad.steps[0].machineId, n: 1, why: '寸法', at: 'site', fee: 'own' }); // 出荷したあとに見つかった不良
     E.makeBill(c, 'k1', { sites: ['s1'], date: c.date, due: E.addDays(c.date, 30) });
     c = E.readBackup(E.makeBackup(c)).st;
     assert.deepEqual(strip(E.rewind(c)), fresh);
@@ -2692,6 +2694,49 @@ test('不良：加工中に記録すると、残りの本数と材料が増え�
   assert.equal(E.readBackup(E.makeBackup(st, 0)).st.defects.length, 1);
 });
 
+test('不良の対策：まとめて付け、期限を過ぎたものと、済んだあとの再発を数える', () => {
+  const st = ready(), m = st.machines.find(m => m.id === 'a1'), j = E.byId(st.jobs, m.cur);
+  const add = why => E.addDefect(st, { jobId: j.id, mid: 'a1', n: 1, why, at: 'work' }).id;
+  const a = add('角度'), b = add('角度'), c = add('寸法'), D0 = st.date;
+  const v = { m4: '方法', cause: '曲げピンの合わせ違い', what: '形を替えたら1本測る', who: '見本さん', due: E.addDays(D0, 2), done: '' };
+  assert.equal(E.defectSum(st, st.start).none, 3);
+  assert.deepEqual(E.fixSame(st, a).map(x => x.id), [b]);
+  assert.throws(() => E.setFix(st, [a, c], v), /同じ理由・同じ機械/);
+  for (const [k, x, re] of [['m4', '運', /原因/], ['what', ' ', /対策を入れて/], ['who', '', /担当/], ['due', '', /期限/], ['due', E.addDays(D0, -1), /期限/], ['done', E.addDays(D0, 1), /今日まで/], ['done', E.addDays(D0, -1), /不良が出た日より前/]]) assert.throws(() => E.setFix(st, [a], { ...v, [k]: x }), re);
+  assert.equal(E.byId(st.defects, a).fix, undefined);
+  E.setFix(st, [a, b], v);
+  assert.equal(E.byId(st.defects, b).fix.who, '見本さん');
+  assert.equal(E.defectSum(st, st.start).none, 1);
+  assert.equal(E.lateFixes(st).length, 0);
+  for (let i = 0; i < 3; i++) E.nextDay(st);
+  assert.deepEqual(E.lateFixes(st).map(x => x.fix.no), [a]); // 同じ対策は1つ
+  // 片方から直せば、両方に入る。期限を過ぎた知らせも消える
+  E.setFix(st, [b], { ...v, done: st.date });
+  assert.equal(E.byId(st.defects, a).fix.done, st.date);
+  assert.equal(E.lateFixes(st).length, 0);
+  assert.equal(E.fixAgain(st, E.byId(st.defects, a)), 0);
+  const p = st.jobs.find(x => x.steps[0].machineId === 'a1' && x.steps[0].done > 0 && !E.byId(st.sites, x.siteId).shippedAt) || j;
+  // 同じ日でも、済みにしたあとに記録した分は再発。ちがう理由は数えない
+  const again = E.addDefect(st, { jobId: p.id, mid: 'a1', n: 1, why: '角度', at: 'work' }).id;
+  E.addDefect(st, { jobId: p.id, mid: 'a1', n: 1, why: '寸法', at: 'work' });
+  assert.equal(E.fixAgain(st, E.byId(st.defects, a)), 1);
+  assert.equal(E.defectSum(st, st.start).again, 1);
+  // 言葉だけ直しても、再発の数は変わらない。再発した分に、済んだ対策は付けられない
+  E.setFix(st, [a], { ...v, what: '全部測る', done: st.date });
+  assert.equal(E.fixAgain(st, E.byId(st.defects, b)), 1);
+  assert.equal(E.nextFix(st, E.byId(st.defects, a)), null);
+  E.setFix(st, [again], { ...v, what: '型を替える', due: E.addDays(st.date, 1) });
+  assert.equal(E.nextFix(st, E.byId(st.defects, a)).what, '型を替える');
+  E.setFix(st, [again], null);
+  assert.throws(() => E.setFix(st, [a, again], { ...v, done: st.date }), /新しい対策/);
+  const back = E.readBackup(E.makeBackup(st, 0)).st;
+  assert.equal(E.fixAgain(back, E.byId(back.defects, a)), 1);
+  for (const f of [x => { x.fix.m4 = '運'; }, x => { x.fix.due = 'x'; }, x => { x.fix.what = '別'; }, x => { x.fix.seq = null; }]) { const w = structuredClone(st); f(E.byId(w.defects, a)); assert.throws(() => E.readBackup(E.makeBackup(w, 0)), /壊れて/); }
+  E.setFix(st, [a], null);
+  assert.ok(!E.byId(st.defects, a).fix && !E.byId(st.defects, b).fix);
+  assert.equal(E.rewind(st).defects.length, 0);
+});
+
 test('不良：曲げで見つけたら切断からやり直し、端材を2回戻さない', () => {
   const st = ready(), j = st.jobs.find(j => j.steps.length === 2), [cut, bend] = j.steps;
   run(st, () => cut.done >= j.count && bend.done >= 10 && !E.jobDone(j));
@@ -2727,6 +2772,69 @@ test('不良：検品で見つけると終わった加工に戻る。材料が�
   assert.throws(() => E.addDefect(st, { jobId: j.id, mid: j.steps[0].machineId, n: 1, why: '寸法', at: 'check' }), /積み込んだ/);
   site.load = {}; site.shippedAt = 1;
   assert.throws(() => E.addDefect(st, { jobId: j.id, mid: j.steps[0].machineId, n: 1, why: '寸法', at: 'check' }), /出荷が終わった/);
+});
+
+test('現場で見つかった不良：記録だけを残し、出荷の記録も在庫も動かさない。工場の不良でない分は率に入れない', () => {
+  const st = ready(), j = st.jobs.find(j => j.steps.length === 2), site = E.byId(st.sites, j.siteId), mid = j.steps[1].machineId, D0 = st.date;
+  const v = { jobId: j.id, mid, n: 2, why: '角度', at: 'site' };
+  assert.throws(() => E.addDefect(st, v), /出荷が終わった加工だけ/);
+  run(st, () => st.jobs.filter(x => x.siteId === site.id).every(E.jobDone));
+  E.addDefect(st, { ...v, n: 1, at: 'check' }); // 工場の中の不良
+  run(st, () => st.jobs.filter(x => x.siteId === site.id).every(E.jobDone));
+  for (const u of st.jobs.filter(x => x.siteId === site.id).flatMap(E.bundles)) site.load[u.key] = { trip: 1 };
+  E.ship(st, site.id);
+  const made = st.records.filter(r => r.jobId === j.id && r.machineId === mid).at(-1).d, op = st.records.find(r => r.jobId === j.id && r.machineId === mid).op;
+  E.nextDay(st);
+  const same = s => JSON.stringify({ ...s, defects: 0, defSeq: 0 }), was = same(st), oee = JSON.stringify(E.oee(st, D0)), cost = E.siteCost(st, site).ng;
+  assert.throws(() => E.addDefect(st, { ...v, at: 'check' }), /出荷が終わった/);
+  assert.throws(() => E.addDefect(st, { ...v, n: j.count + 1 }), /整数/);
+  assert.throws(() => E.addDefect(st, { ...v, fee: 'x' }), /費用/);
+  assert.throws(() => E.addDefect(st, { ...v, ours: 'x' }), /工場の不良か/);
+  assert.throws(() => E.addDefect(st, { ...v, why: '' }), /理由/);
+  const x = E.addDefect(st, v);
+  assert.equal(same(st), was); // 不良の記録のほかは、何も変わらない
+  assert.deepEqual([x.ours, x.fee, x.madeOn, x.op], ['tbd', 'tbd', made, op]);
+  assert.equal(JSON.stringify(E.oee(st, D0)), oee);
+  assert.equal(E.siteCost(st, site).ng, cost);
+  assert.equal(E.siteLeft(st, j), j.count - 2);
+  assert.throws(() => E.addDefect(st, { ...v, n: j.count - 1 }), /整数/); // 合わせて、出荷した本数まで
+  assert.equal(E.defectSum(st, D0).n, 3);
+  assert.deepEqual([E.defectSum(st, st.date).n, E.defectSum(st, st.date).rate], [2, null]); // 今日切った本数より多いので、率は出さない
+  // 対策の前に作った物は、あとから見つかっても再発ではない
+  const a = E.defectSum(st, D0).list[0].id;
+  E.setFix(st, [a], { m4: '方法', cause: '', what: '1本測る', who: '見本', due: st.date, done: st.date });
+  E.addDefect(st, { ...v, n: 1 });
+  assert.equal(E.fixAgain(st, E.byId(st.defects, a)), 0);
+  E.byId(st.defects, x.id).madeOn = E.addDays(st.date, 1);
+  assert.equal(E.fixAgain(st, E.byId(st.defects, a)), 1);
+  x.madeOn = made;
+  // 額は、選んだ工程によらず全部の工程を足す
+  assert.equal(E.defectYen(st, x), E.defectYen(st, { ...x, mid: j.steps[0].machineId }));
+  // 費用の負担では率は変わらない。工場の不良でなければ、率にも対策の数にも入れない
+  E.setSiteBad(st, x.id, 'fee', 'client');
+  assert.equal(E.defectSum(st, D0).n, 4);
+  E.setSiteBad(st, x.id, 'fee', 'own');
+  E.setSiteBad(st, x.id, 'ours', 'no');
+  const s = E.defectSum(st, D0);
+  assert.deepEqual([s.n, s.other, s.list.length, s.none], [2, 2, 3, 1]);
+  assert.throws(() => E.setSiteBad(st, a, 'fee', 'own'), /現場で見つかった/);
+  assert.throws(() => E.setSiteBad(st, x.id, 'n', 9), /ちがいます/);
+  // まとめて付ける・期限切れ・再発も、工場の不良でない分を外す
+  const c = structuredClone(st), y = E.byId(c.defects, x.id), z = c.defects.at(-1), see = () => [E.fixSame(c, z.id).length, E.lateFixes(c).length, E.fixAgain(c, E.byId(c.defects, a)), E.defectSum(c, D0).again];
+  y.madeOn = E.addDays(c.date, 1);
+  assert.deepEqual(see(), [0, 0, 0, 0]);
+  E.setSiteBad(c, y.id, 'ours', 'yes');
+  assert.deepEqual(see(), [1, 0, 1, 1]);
+  E.setFix(c, [y.id], { m4: '人', cause: '', what: '確かめる', who: '見本', due: y.madeOn, done: '' });
+  for (let i = 0; i < 2; i++) E.nextDay(c);
+  assert.equal(E.lateFixes(c).length, 1);
+  E.setSiteBad(c, y.id, 'ours', 'no');
+  assert.equal(E.lateFixes(c).length, 0);
+  const b = E.readBackup(E.makeBackup(st, 0)).st;
+  assert.equal(b.defects.length, 3);
+  for (const bad of [y => { y.fee = 'x'; }, y => { delete y.ours; }, y => { delete y.madeOn; }]) { const c = structuredClone(st); bad(c.defects[1]); assert.throws(() => E.readBackup(E.makeBackup(c, 0))); }
+  const r = E.rewind(st);
+  assert.deepEqual([r.defects, r.defSeq], [[], 0]);
 });
 
 test('初品の確認：押すまで加工を始めない。自動なら見本の時計で進む。初めは使わない', () => {

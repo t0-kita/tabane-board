@@ -166,6 +166,15 @@ export function todos(S) {
       do: () => (same ? go('reply') : openDlg('reply', { id: r.group })),
     });
   }
+  // 期限を過ぎた、不良の対策
+  const fx = E.lateFixes(st);
+  if (fx.length)
+    T.push({
+      t: `${E.byId(st.machines, fx[0].mid).name}の不良（${fx[0].why}）の対策が、期限を${-dayDiff(fx[0].fix.due)}日過ぎています`,
+      s: `${fx[0].fix.what}。担当：${fx[0].fix.who}、期限は${md(fx[0].fix.due)}でした${fx.length > 1 ? `。ほかに${fx.length - 1}件あります` : ''}`,
+      b: '対策を見る',
+      do: () => openDlg('fix', { id: fx[0].id }),
+    });
   // 締め日を過ぎたのに、まだ請求していない出荷
   for (const c of st.clients) {
     const x = E.closings(st, c.id).find(x => x.d < st.date);

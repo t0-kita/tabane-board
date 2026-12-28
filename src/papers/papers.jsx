@@ -458,7 +458,7 @@ function Reply({ no, v }) {
       {rev && <p><b>加工帳の改訂による変更</b><br />重さの合計 {kg(old)}kg → {kg(r)}kg。{was.length ? '' : '出荷の日付は変わりません。'}</p>}
       {was.length > 0 && <p><b>前回からの変更</b>{was.map(x => <Fragment key={x.site}><br />{name(x)}前回 {day(x.was)} → 今回 <b>{day(x.ans)}</b></Fragment>)}</p>}
       {why.length > 0 && <p><b>{r.v > 1 ? 'ご希望・前回' : 'ご希望'}より遅れる理由</b>{why.map(x => <Fragment key={x.site}><br />{name(x)}{x.why}{x.why === E.DELAY[3] ? 'により' : 'のため'}</Fragment>)}{r.rows.some(x => !x.done && (x.ans.d > x.ask.d || (x.ans.d === x.ask.d && x.ans.t > x.ask.t))) && <><br />ご希望に沿えず、申し訳ございません。</>}</p>}
-      {mat.length > 0 && <p><b>この回答の前提</b>{mat.map(({ x, c }) => <Fragment key={x.site}><br />{name(x)}材料が{md(c.d)}（{youbi(c.d)}）に届くこと</Fragment>)}</p>}
+      {mat.length > 0 && <p><b>この回答の前提</b>{mat.map(({ x, c }) => <Fragment key={x.site}><br />{name(x)}材料が{md(c.d)}（{youbi(c.d)}）に入荷すること</Fragment>)}</p>}
       <p>本回答は発行日時点の予定です。材料の入荷や天候、現場のご都合により、変更となる場合がございます。変更の際は、改めてご連絡いたします。</p>
     </section>
   );

@@ -18,7 +18,7 @@ const Round = ({ r }) => (r.of ? `${r.no}回目　` : '');
 const plan = (st, id) => E.byId(st.sites, id).date;
 const agreeTxt = a => `${md(a.d)}に${a.person ? `${a.person} 様` : 'お客様'}の了承で、出荷日を${md(a.from.d)}から${md(a.to.d)}に変更`;
 const skipTxt = a => `改訂${a.no}は、${md(a.d)}に${a.person === '不明' ? '伝え（相手は不明）' : `${a.person} 様へ伝え`}、回答書は出し直していません`;
-// 見込みの前提。社内だけで見る言葉で書く（お客様の紙には、材料の届く日だけが載る）
+// 見込みの前提。社内だけで見る言葉で書く（お客様の紙には、材料の入荷日だけが載る）
 const condTxt = (c, slack) =>
   ({
     mat: c.d ? `${c.name}が${md(c.d)}に届けば${c.buy ? '（今日発注した場合）' : ''}` : `${c.name}の届く日が分かりません`,

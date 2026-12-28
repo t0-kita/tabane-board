@@ -8,7 +8,7 @@ import { Err } from '../ui/bits.jsx';
 export const KINDS = [
   ['ship', '出荷と配車'],
   ['event', '点検などの予定'],
-  ['arrive', '材料が届く日'],
+  ['arrive', '材料の入荷日'],
   [
     'work',
     <>

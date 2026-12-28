@@ -35,7 +35,7 @@ export const nextTxt = n => {
   if (!why) return `次は、${E.tagNo(job)} ${job.part}（D${job.dia} ${job.g}、${num(job.count)}本）を始められます。`;
   if (why === 'later') return `${t}${md(job.day)}に始める予定です。`;
   if (why === 'wait') return `${t}${mc(n.on).name}の加工が終わると始まります。`;
-  return `${t}${mt(mat)}が${num(mat.bars)}本足りないので始められません。${mat.left ? `${mat.got ? `発注中は${num(mat.got)}本です。あと` : ''}${num(mat.left)}本を発注してください。` : `発注中で、${mat.due ? `${md(mat.due)}に届く予定です。` : '届く日は未定です。'}`}`;
+  return `${t}${mt(mat)}が${num(mat.bars)}本足りないので始められません。${mat.left ? `${mat.got ? `発注中は${num(mat.got)}本です。あと` : ''}${num(mat.left)}本を発注してください。` : `発注中で、${mat.due ? `${md(mat.due)}に入荷予定です。` : '入荷日は未定です。'}`}`;
 };
 export const spec = j => `D${j.dia} ${j.g} ${E.SHAPES[j.shape].name} ${j.dims.map(d => num(d)).join('×')}`;
 // 使っている機械と、使わない設定でも仕事が残っている機械

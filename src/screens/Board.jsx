@@ -24,7 +24,7 @@ export default function Board() {
   const title = T.length
     ? `対応が必要なことが${T.length}つあります`
     : open.some(x => x.key === 'material')
-      ? '発注した材料が届くのを待っています'
+      ? '発注した材料の入荷を待っています'
       : open.length
         ? 'すべての現場が出荷に間に合います'
         : S.length
@@ -53,7 +53,7 @@ export default function Board() {
                 {joinBr(
                   x.miss.map(y => (
                     <span key={`${y.dia}-${y.len}-${y.g}`}>
-                      {mt(y)} {num(y.bars)}本不足（{y.got ? `発注中の材料から${num(y.got)}本${y.due ? `、${md(y.due)}着の予定` : '、届く日は未定'}` : ''}
+                      {mt(y)} {num(y.bars)}本不足（{y.got ? `発注中の材料から${num(y.got)}本${y.due ? `、${md(y.due)}に入荷予定` : '、入荷日は未定'}` : ''}
                       {y.got && y.left ? '。' : ''}
                       {y.left ? <span className="bad">{y.got ? 'あと' : ''}{num(y.left)}本が未発注</span> : null}）
                     </span>

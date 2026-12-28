@@ -145,7 +145,7 @@ export function OrderDialog({ dia, len, g, qty }) {
         <label style={{ marginTop: 12 }}>仕入れ先<select value={f.vendor} onChange={e => change({ vendor: e.target.value })}>{offers.map(x => <option key={x.id} value={x.id}>{x.name}（{yenT(x.price)}）</option>)}<option value="">未定</option></select></label>
         <div aria-live="polite">
           <p className="sub">在庫 {num(r?.qty || 0)}本、使う予定 {num(r?.use || 0)}本、発注中 {num(r?.ordered || 0)}本{r?.need ? `。あと${num(r.need)}本の発注が必要です` : ''}</p>
-          {offer && <p><b>{offer.price != null && o.qty > 0 && yen(E.orderYen({ ...o, price: offer.price })) + '、'}{md(E.arrivalDate(st, f.vendor))}に届く予定</b></p>}
+          {offer && <p><b>{offer.price != null && o.qty > 0 && yen(E.orderYen({ ...o, price: offer.price })) + '、'}{md(E.arrivalDate(st, f.vendor))}に入荷予定</b></p>}
         </div>
         <Err>{er}</Err>
         <div className="row"><button className="go">発注中にする</button><button type="button" onClick={() => closeDlg('order')}>やめる</button></div>
@@ -188,7 +188,7 @@ export function ArriveDialog({ id }) {
             <>
               <p style={{ margin: '12px 0 0' }}><b>発注より{num(left)}本少なく届きました。残りは？</b></p>
               <Pick label="残りの本数" items={[['wait', 'あとで届く'], ['end', 'もう届かない']]} value={f.rest} onPick={rest => change({ rest })} />
-              {f.rest === 'wait' ? <label>残りが届く日（分からなければ空のまま）<input type="date" min={st.date} value={f.due} onChange={e => change({ due: e.target.value })} /></label> : <p className="sub">残りの発注は取り消します。足りなければ、発注の画面にまた出ます。</p>}
+              {f.rest === 'wait' ? <label>残りの入荷日（分からなければ空のまま）<input type="date" min={st.date} value={f.due} onChange={e => change({ due: e.target.value })} /></label> : <p className="sub">残りの発注は取り消します。足りなければ、発注の画面にまた出ます。</p>}
             </>
           )}
           {left < 0 && <p className="bad">発注より{num(-left)}本多い本数です。そのまま入庫できます。</p>}

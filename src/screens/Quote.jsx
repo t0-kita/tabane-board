@@ -72,7 +72,7 @@ export default function Quote() {
               <label>見積の有効期限<input type="date" min={st.date} value={q.until} onChange={e => change({ until: e.target.value, mine: !!e.target.value })} /></label>
             </div>
             <p className="sub">有効期限は、この金額と出荷日で注文を受ける最後の日です。見積書に載ります。{!q.mine && '初めは、注文の後で材料を取り寄せても間に合う日（長くても30日後）にしてあります。'}</p>
-            {none.length > 0 && <p className="bad">{[...new Set(none.map(x => `D${x.dia} ${x.g}`))].join('、')}の仕入れ先が決まっていません。届く日が分からないので、期限の目安は、{st.vendors.length ? '届くのが一番遅い仕入れ先に合わせています' : '材料が届く日数を入れずに出しています'}。</p>}
+            {none.length > 0 && <p className="bad">{[...new Set(none.map(x => `D${x.dia} ${x.g}`))].join('、')}の仕入れ先が決まっていません。入荷日が分からないので、期限の目安は、{st.vendors.length ? '入荷日が一番遅くなる仕入れ先に合わせています' : '入荷までの日数を入れずに出しています'}。</p>}
             {q.mine && q.until > (last || st.date) && <p className="bad">
               {q.until >= q.date ? `有効期限が、希望の出荷日${q.until === q.date ? 'と同じ日' : 'より後'}です。` : '期限ぎりぎりの注文だと、材料を取り寄せる場合に間に合わないおそれがあります。'}
               {last ? `間に合う目安は${md(last)}までの注文です。` : '出荷まで日がないので、今日のうちに返事をもらってください。'}
@@ -177,13 +177,13 @@ function Top({ r, q, stop, to }) {
 // 終わりを決めている所。どこの待ちで遅れるか（間に合うときは、どこで待つか）を1つだけ
 function Slow({ r, q }) {
   const { st } = app, w = r.slow, nm = id => E.byId(st.machines, id).name;
-  if (!w) return r.short.some(x => !x.arrive) ? '材料の届く日が分からないので、出せません' : '—';
+  if (!w) return r.short.some(x => !x.arrive) ? '材料の入荷日が分からないので、出せません' : '—';
   if (w.why === 'none' && !r.late) return 'なし';
-  const text = w.why === 'none' ? `待ちは少なく、加工の時間で決まっています（${nm(w.m)}で${about(w.work)}）` : w.why === 'mat' ? (r.late ? `主に材料が届く日（${md(w.day)}）の待ちで遅れます` : `材料が届く日（${md(w.day)}）まで待ちます`) : r.late ? `主に${nm(w.m)}の待ちで遅れます（夜と休みを除いて${about(w.sec)}）` : `${nm(w.m)}で${about(w.sec)}待ちます（夜と休みを除く）`;
+  const text = w.why === 'none' ? `待ちは少なく、加工の時間で決まっています（${nm(w.m)}で${about(w.work)}）` : w.why === 'mat' ? (r.late ? `主に材料の入荷日（${md(w.day)}）の待ちで遅れます` : `材料の入荷日（${md(w.day)}）まで待ちます`) : r.late ? `主に${nm(w.m)}の待ちで遅れます（夜と休みを除いて${about(w.sec)}）` : `${nm(w.m)}で${about(w.sec)}待ちます（夜と休みを除く）`;
   const why = w.why === 'hold' ? '機械を止める予定が入っています。' : w.why !== 'queue' ? '' : w.own ? 'この見積のほかの加工が先に入っています。' : w.site ? `「${nS(E.byId(st.sites, w.site))}」などの加工が先に入っています。` : '';
   // 足りない材料があるときは、上の「材料が入荷すれば」と別の話に見えないように、どの加工のことかを書く
   const after = r.short.some(x => x.jobId === w.last);
-  return w.why === 'mat' ? text : <>{after && '材料が届いたあと、'}{text}<br /><span className="sub">{r.short.length > 0 && !after && `材料を待たない${w.no}件目の「${q.items[w.no - 1].part}」の加工です。`}{why}{w.other?.length > 0 && `${w.other.map(nm).join('、')}でもできます。その間は空いています（機械は受注のあとに変えられます）。`}</span></>;
+  return w.why === 'mat' ? text : <>{after && '材料が入荷したあと、'}{text}<br /><span className="sub">{r.short.length > 0 && !after && `材料を待たない${w.no}件目の「${q.items[w.no - 1].part}」の加工です。`}{why}{w.other?.length > 0 && `${w.other.map(nm).join('、')}でもできます。その間は空いています（機械は受注のあとに変えられます）。`}</span></>;
 }
 // 受けてよいか。間に合うか → 材料 → ほかの現場の順
 export function Verdict({ r, q }) {
@@ -193,7 +193,7 @@ export function Verdict({ r, q }) {
       <p className={`lmsg${ng ? ' ng' : ''}`}>{text}</p>
       <dl>
         <dt>終わる見込み</dt>
-        <dd>{r.finish == null ? '—' : <>{when(r.finish)}{!r.late && <span className="sub">（{r.wait ? '材料が届いた日の朝から始めた場合。' : ''}{room(r.room)}）</span>}</>}</dd>
+        <dd>{r.finish == null ? '—' : <>{when(r.finish)}{!r.late && <span className="sub">（{r.wait ? '材料が入荷した日の朝から始めた場合。' : ''}{room(r.room)}）</span>}</>}</dd>
         <dt>希望の出荷</dt>
         <dd>{dueAbs(q)}{r.late && r.off ? <span className="bad">（工場が休みの日です）</span> : null}<br /><span className="sub">結束と積み込みに、その前の{mins(r.prep)}を取っています</span></dd>
         <dt>一番長い待ち</dt>
@@ -201,7 +201,7 @@ export function Verdict({ r, q }) {
         {r.sorted && <><dt>順番の入れ替え</dt><dd>{when1 && `${when1}、`}加工の順番を組み直せば、すべて間に合います{r.less && `（${E.byId(st.machines, r.slow.m).name}の待ちが減ります）`}<br /><span className="sub">受注のあと、ダッシュボードから組み直せます</span></dd></>}
         {r.extra != null && <><dt>残業</dt><dd>毎日{hm(r.extra)}まで残業すれば、{when1 && `${when1}、`}間に合います</dd></>}
         <dt>足りない材料</dt>
-        <dd>{r.short.length ? joinBr(r.short.map(x => <span key={x.jobId}>{mt(x)} {num(x.bars)}本<br /><span className="sub">{x.arrive ? `今日発注すると${md(x.arrive)}に届く` : '扱う仕入れ先が未登録'}</span></span>)) : 'なし'}</dd>
+        <dd>{r.short.length ? joinBr(r.short.map(x => <span key={x.jobId}>{mt(x)} {num(x.bars)}本<br /><span className="sub">{x.arrive ? `今日発注すると${md(x.arrive)}に入荷予定` : '扱う仕入れ先が未登録'}</span></span>)) : 'なし'}</dd>
       </dl>
       {noBuy.length > 0 && <p><a href="#party">取引先</a>で、この材料を扱う仕入れ先を登録すると、終わる見込みが出ます。</p>}
       {r.hurt.length > 0 && <p className="bad">受けると、{r.hurt.map(name).join('、')}が遅れます。</p>}

@@ -132,7 +132,7 @@ export default function WeekPlan() {
       .filter(o => o.due === d)
       .map(o => (
         <span key={`o${o.id}`} className="wc dn">
-          材料が届く
+          材料の入荷
           <br />D{o.dia} {o.g} {num(o.qty)}本
         </span>
       )),

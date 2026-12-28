@@ -11,7 +11,7 @@ const jobsDone = st => siteJobs(st, SITE).every(j => E.jobDone(j));
 export const tourEnd = () => Math.max(...Object.entries(E.forecast(app.st)).filter(([id]) => E.byId(app.st.jobs, id)?.siteId === SITE).map(x => x[1]));
 
 // 体験の裏でしていた計算
-const BEHIND = '裏では、機械の速さ・段取り替え・担当者の掛け持ち・工場の休み・材料の届く日から加工が終わる時刻を見込み、出荷の時刻と比べています。';
+const BEHIND = '裏では、機械の速さ・段取り替え・担当者の掛け持ち・工場の休み・材料の入荷日から加工が終わる時刻を見込み、出荷の時刻と比べています。';
 function tourNext() {
   const { st } = app, s = E.byId(st.sites, SITE), n = s && nS(s);
   if (!s || s.shippedAt) return { n: 9, of: 3, trace: s && siteJobs(st, SITE).map(j => j.id), ok: s && ['トラックを決めた', '荷物を確かめて積んだ', '時間どおりに出荷', '納品書ができた'], t: s ? `${n}へ、${hm(s.due)}の約束に間に合う出荷ができました` : '体験はここまでです', s: '納品書もできています。機械の停止から出荷まで、同じデータでつながっていました。「この束をたどる」で、納めた束の材料と、加工のときの出来事もたどれます。' };

@@ -401,7 +401,7 @@ function DayPlan() {
                   <li key={i}>
                     <div>
                       <b>
-                        材料が届く予定　{mt(o)} {num(o.qty)}本
+                        材料の入荷予定　{mt(o)} {num(o.qty)}本
                       </b>
                       <br />
                       <span className="sub">

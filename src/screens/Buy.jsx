@@ -17,7 +17,7 @@ const setAsk = (r, v) =>
 const setBuy = (r, v) =>
   tryToast(c => E.setBuy(c, r.dia, r.len, v, r.g), `${mt(r)}の仕入れ先を${E.partyOf(app.st, 'vendors', v)}にしました`);
 const setDue = (o, v) =>
-  tryToast(c => E.setArrival(c, o.id, v || null), v ? `届く予定日を${md(v)}にしました` : '届く予定日を未定にしました');
+  tryToast(c => E.setArrival(c, o.id, v || null), v ? `入荷予定日を${md(v)}にしました` : '入荷予定日を未定にしました');
 export default function Buy() {
   const { st, tour, toast } = useApp(),
     got = tour?.got && tour.got.toast === toast && !E.byId(st.orders, tour.got.o.id) ? tour.got.o : null, // 体験で、いま入庫した行
@@ -34,7 +34,7 @@ export default function Buy() {
           : need.length
             ? `${need.length}種類が発注点を下回っています`
             : st.orders.length
-              ? '発注した材料が届くのを待っています'
+              ? '発注した材料の入荷を待っています'
               : '材料はそろっています'}
       </h1>
       {need.length ? (
@@ -100,7 +100,7 @@ export default function Buy() {
                     </td>
                     <td className="n">{f.id ? yenT(f.price) : ''}</td>
                     <td className="n">{f.id ? yen(E.orderYen({ ...r, qty: E.askQty(st, r), price: f.price })) : ''}</td>
-                    <td style={{ paddingLeft: 20 }}>{f.id ? `${md(E.arrivalDate(st, f.id))}に届く予定` : ''}</td>
+                    <td style={{ paddingLeft: 20 }}>{f.id ? `${md(E.arrivalDate(st, f.id))}に入荷予定` : ''}</td>
                     <td className="n">
                       <button
                         style={{ whiteSpace: 'nowrap' }}
@@ -171,7 +171,7 @@ export default function Buy() {
                 <th>材料</th>
                 <th className="n">本数</th>
                 <th className="n">金額</th>
-                <th style={{ paddingLeft: 20 }}>届く予定日</th>
+                <th style={{ paddingLeft: 20 }}>入荷予定日</th>
                 <th />
               </tr>
               {[...list]
@@ -212,7 +212,7 @@ export default function Buy() {
                         min={o.d}
                         value={o.due || ''}
                         onCommit={v => setDue(o, v)}
-                        aria-label={`${mt(o)}の届く予定日`}
+                        aria-label={`${mt(o)}の入荷予定日`}
                       />}
                       {o !== got && o.due && o.due < st.date ? (
                         <>

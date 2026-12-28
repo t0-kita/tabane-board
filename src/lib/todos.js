@@ -61,15 +61,15 @@ export function todos(S) {
       do: () => go('buy'),
     });
   }
-  // 発注はしたが、材料の届く日が出荷日より後の現場
+  // 発注はしたが、材料の入荷日が出荷日より後の現場
   for (const x of S)
     if (x.key === 'material') {
       const no = x.miss.find(m => m.got && !m.due);
       if (no)
         T.push({
-          t: `${nS(x.s)}の材料は、届く日が分かりません`,
-          s: `発注中の${mt(no)}を${num(no.got)}本使います。${dueTxt(x.s)} 出荷なので、仕入れ先に確かめて届く日を入れてください`,
-          b: '届く日を入れる',
+          t: `${nS(x.s)}の材料は、入荷日が分かりません`,
+          s: `発注中の${mt(no)}を${num(no.got)}本使います。${dueTxt(x.s)} 出荷なので、仕入れ先に確かめて入荷日を入れてください`,
+          b: '入荷日を入れる',
           do: () => goTo('buy', `due-${st.orders.find(o => !o.due && o.dia === no.dia && o.len === no.len && o.g === no.g)?.id}`),
         });
       const d = x.miss
@@ -79,8 +79,8 @@ export function todos(S) {
         .at(-1);
       if (d >= x.s.date)
         T.push({
-          t: d > x.s.date ? `${nS(x.s)}は、材料が出荷に間に合いません` : `${nS(x.s)}は、材料が届くのが出荷当日です`,
-          s: d > x.s.date ? `材料は${md(d)}に届く予定、出荷は${md(x.s.date)}です` : `${md(d)}の朝に届かないと、${hm(x.s.due)}の出荷に遅れるおそれがあります`,
+          t: d > x.s.date ? `${nS(x.s)}は、材料が出荷に間に合いません` : `${nS(x.s)}は、材料の入荷が出荷当日です`,
+          s: d > x.s.date ? `材料は${md(d)}に入荷予定、出荷は${md(x.s.date)}です` : `${md(d)}の朝に入荷しないと、${hm(x.s.due)}の出荷に遅れるおそれがあります`,
           b: '出荷を変える',
           do: () => openDlg('site', { id: x.s.id }),
         });

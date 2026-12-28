@@ -211,7 +211,7 @@ export default function Party() {
       <AddParty kind="clients" label="新しい出荷先" />
       <h2>仕入れ先</h2>
       <p className="sub">
-        仕入れ先を追加してから、扱う材料と単価を登録します。住所と担当者は、発注書の宛名に載ります。発注のときに、ここから仕入れ先・金額・届く予定日が決まります。締め日と支払日は、こちらが代金を払う条件です。
+        仕入れ先を追加してから、扱う材料と単価を登録します。住所と担当者は、発注書の宛名に載ります。発注のときに、ここから仕入れ先・金額・入荷予定日が決まります。締め日と支払日は、こちらが代金を払う条件です。
       </p>
       <Vendors list={st.vendors} />
       <AddParty kind="vendors" label="新しい仕入れ先" />
@@ -291,7 +291,7 @@ function Vendors({ list }) {
       <div key={p.id} className="vend">
         <Contact kind="vendors" p={p}>
           <label>
-            届くまでの日数（営業日）
+            入荷までの日数（営業日）
             <Field
               type="number"
               inputMode="numeric"
@@ -314,7 +314,7 @@ function Vendors({ list }) {
             </label>
           </span>
           {p.ex.some(d => d >= app.st.date) ? <span>ほかの休み {p.ex.filter(d => d >= app.st.date).sort().map(md).join('、')} <button type="button" aria-label={`${p.name}のほかの休みをなくす`} onClick={() => setParty('vendors', p, 'ex', [])}>なくす</button></span> : null}
-          <span className="sub">今日発注すると、{md(E.arrivalDate(app.st, p.id))}に届く予定</span>
+          <span className="sub">今日発注すると、{md(E.arrivalDate(app.st, p.id))}に入荷予定</span>
         </div>
         <Acc who={p.id} a={p.acc} name={p.name} v={p} />
         <Details

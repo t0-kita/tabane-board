@@ -91,7 +91,7 @@ export function DefectDialog({ id, mid, at = 'work' }) {
           {see && (
             <>
               <b>作り直したときの、終わる見込み</b>
-              {see.lack && <p className="bad" style={{ margin: '4px 0' }}>作り直しの材料（{mt(see.lack)}）が{num(see.lack.bars)}本足りません。{nS(site(j))}は、届くまで終わる時刻が決まりません。</p>}
+              {see.lack && <p className="bad" style={{ margin: '4px 0' }}>作り直しの材料（{mt(see.lack)}）が{num(see.lack.bars)}本足りません。{nS(site(j))}は、入荷するまで終わる時刻が決まりません。</p>}
               {see.moved.map(x => <p key={x.s.id} className={x.late ? 'bad' : undefined} style={{ margin: '4px 0' }}>{nS(x.s)}　{x.a != null && `${when(x.a)} → `}{when(x.b)}{x.late && '（出荷に遅れます）'}</p>)}
               {!see.lack && !see.moved.length && <p style={{ margin: '4px 0' }}>どの現場も変わりません。</p>}
             </>

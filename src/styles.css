@@ -35,6 +35,9 @@ table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--sub);font-weight:400}.n{text-align:right}
 .hrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:8px}.chk{display:flex;flex-wrap:wrap;gap:4px 16px}.chk label{display:inline-flex;align-items:center;gap:6px;min-height:44px}.chk input{width:22px;min-height:22px;margin:0}#v-process td{vertical-align:middle}#v-process td input[type=number]{width:96px}#v-process td select{width:auto}
+/* 狭いスマホで日付が途中で切れないように。小窓と枠の中は1列に並べ、画面では日付のある左の列を広げる */
+@media(max-width:409px){:is(dialog,.panel) .hrs:has(input[type=date]){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:359px){main .hrs:has(label:nth-child(odd)>input[type=date]){grid-template-columns:minmax(0,160fr) minmax(0,116fr)}}
 .scroll{overflow-x:auto}.scroll table{min-width:520px}
 .tl{display:grid;grid-template-columns:130px minmax(0,1fr) 92px;gap:4px 14px;align-items:center}
 .track{position:relative;height:26px;background:var(--zone)}

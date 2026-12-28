@@ -148,7 +148,7 @@ export function ReplyDialog({ id }) {
   if (!s) return null;
   const change = q => { setEr(''); setF({ ...f, ...q }); }, on = k => ({ value: f[k], onChange: e => change({ [k]: e.target.value }) });
   const c = E.byId(st.clients, s.client), wait = p.need && !p.ok;
-  // 届く日の分からない材料と、その発注（日付がないか、過ぎても届いていないもの）
+  // 入荷日の分からない材料と、その発注（日付がないか、過ぎても届いていないもの）
   const no = [...new Set(p.rows.flatMap(r => r.cond.filter(c => c.k === 'mat' && !c.d).flatMap(c => c.name.split('、'))))], ask = st.orders.find(o => (!o.due || o.due < st.date) && no.includes(E.matName(o)));
   const submit = e => {
     e.preventDefault();
@@ -218,8 +218,8 @@ export function ReplyDialog({ id }) {
               <button type="button" onClick={() => openDlg('site', { id: s.id })}>出荷先を決める</button>
             ) : no.length > 0 && (
               <>
-                {ask ? `仕入れ先に${E.matName(ask)}${no.length > 1 ? `（ほかに${no.length - 1}種類）` : ''}の届く日を確かめて、発注に入れてください。` : `${no.join('、')}を扱う仕入れ先が登録されていません。発注の画面で決めてください。`}{' '}
-                <button type="button" onClick={() => goTo('buy', ask ? `due-${ask.id}` : 'buy')}>{ask ? '届く日を入れる' : '発注を見る'}</button>
+                {ask ? `仕入れ先に${E.matName(ask)}${no.length > 1 ? `（ほかに${no.length - 1}種類）` : ''}の入荷日を確かめて、発注に入れてください。` : `${no.join('、')}を扱う仕入れ先が登録されていません。発注の画面で決めてください。`}{' '}
+                <button type="button" onClick={() => goTo('buy', ask ? `due-${ask.id}` : 'buy')}>{ask ? '入荷日を入れる' : '発注を見る'}</button>
               </>
             )}
           </p>

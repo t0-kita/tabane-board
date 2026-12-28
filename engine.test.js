@@ -614,7 +614,7 @@ test('取引先：重なる名前や使用中の削除を断り、現場は企�
   assert.deepEqual([p.errors.length, p.rows.map(r => r.client)], [0, ['B社', '']]);
 });
 
-test('仕入れ先：太さごとに発注先と届く予定日が決まる。休みの日には届かない', () => {
+test('仕入れ先：太さごとに発注先と入荷予定日が決まる。休みの日には届かない', () => {
   let st = load(E.sample('2026-12-25'), week(['2026/12/25']) + '\r\n' + week(['2026/12/26', '2026/12/27'], '', '', '', '').slice(SHIFT.length) + '\r\n' + week(['2026/12/28']).slice(SHIFT.length));
   E.removeItem(st, 'v4', 25, 6000);
   E.orderAll(st);
@@ -623,7 +623,7 @@ test('仕入れ先：太さごとに発注先と届く予定日が決まる。�
   assert.deepEqual([o(19).vendor, o(19).due], ['v4', '2026-12-28']);
   assert.deepEqual([o(25).vendor, o(25).due], ['', null]);
   assert.throws(() => E.removeParty(st, 'vendors', 'v4'), /発注中/);
-  assert.throws(() => E.setArrival(st, o(19).id, '2026-12-24'), /届く予定日/);
+  assert.throws(() => E.setArrival(st, o(19).id, '2026-12-24'), /入荷予定日/);
   E.setArrival(st, o(19).id, '2026-12-29');
   assert.equal(o(19).due, '2026-12-29');
   st.orders.filter(x => x.vendor === 'v4').forEach(x => E.arrive(st, x.id));
@@ -1466,12 +1466,12 @@ test('見積の判断：今の予定に入れて、間に合うか・足りな�
   assert.equal(r.gross, r.sell - r.cost);
   // 今日の早い時刻を希望されたら遅れる
   assert.equal(E.checkQuote(st, { ...Q0, date: '2026-12-25', due: 11 * 3600 }).late, true);
-  // 在庫にない鋼種は、今日発注して届く日から始める
+  // 在庫にない鋼種は、今日発注して入荷日から始める
   E.addItem(st, 'v3', 13, 6000, 130000, 'SD345');
   const m = E.checkQuote(st, { ...Q0, items: [{ ...Q0.items[1], g: 'SD345' }] });
   assert.equal(m.short.length, 1);
   assert.deepEqual([m.short[0].vendor, m.short[0].arrive], ['v3', E.arrivalDate(st, 'v3')]);
-  assert.ok(m.finish > (Date.parse(m.short[0].arrive) - Date.parse(st.date)) / 1000); // 届く日より前には始めない
+  assert.ok(m.finish > (Date.parse(m.short[0].arrive) - Date.parse(st.date)) / 1000); // 入荷日より前には始めない
   // 仕入れ先が決まらない材料は、終わる時刻を出さない
   const x = E.checkQuote(st, { ...Q0, items: [{ part: 'a', shape: 'I', dia: 16, g: 'SD490', dims: [3000], count: 10 }] });
   assert.deepEqual([x.short[0].arrive, x.finish, x.late], [null, null, null]);
@@ -1530,7 +1530,7 @@ test('見積の判断：終わりを決めている待ちを1つ出す。夜や�
   assert.deepEqual([slow().why, slow().m, slow().other], ['queue', 'a1', ['a2']]);
   E.setSkill(two, E.byId(two.machines, 'a2').op, 'a2', { can: false });
   assert.deepEqual(slow().other, []);
-  // 材料が届く日で決まる／届く日が分からない
+  // 材料の入荷日で決まる／入荷日が分からない
   const m = empty();
   m.stock = []; m.orders = [];
   const v = E.checkQuote(m, one({ dia: 13, dims: [2500] }));
@@ -1556,7 +1556,7 @@ test('祝日：振替休日と国民の休日も出る', () => {
   assert.deepEqual(l, ['01-01元日', '01-12成人の日', '02-11建国記念の日', '02-23天皇誕生日', '03-20春分の日', '04-29昭和の日', '05-03憲法記念日', '05-04みどりの日', '05-05こどもの日', '05-06振替休日', '07-20海の日', '08-11山の日', '09-21敬老の日', '09-22国民の休日', '09-23秋分の日', '10-12スポーツの日', '11-03文化の日', '11-23勤労感謝の日']);
 });
 
-test('休み：見込み・翌日に進む・届く日が、工場と仕入れ先の休みをとばす', () => {
+test('休み：見込み・翌日に進む・入荷日が、工場と仕入れ先の休みをとばす', () => {
   const st = E.sample('2026-12-25'); // 金曜
   E.setCal(st, { week: [6, 0], hol: true });
   assert.deepEqual(['2026-12-25', '2026-12-26', '2026-12-28', '2027-01-01'].map(d => E.isOff(st, d)), [false, true, false, true]);
@@ -1789,7 +1789,7 @@ test('足りない材料に、発注中の分を出荷の早い順に割り当�
   assert.equal(miss(soon)[0][1], 0);
 });
 
-test('材料が足りない見積は、届く日を条件として返す', () => {
+test('材料が足りない見積は、入荷日を条件として返す', () => {
   const st = E.sample('2026-12-25'), q = (date, count) => E.checkQuote(st, { name: 'x', client: 'k1', date, due: 61200, items: [{ part: '柱', shape: 'I', dia: 22, g: 'SD345', dims: [8800], count }] });
   const r = q('2026-12-26', 60), few = q('2026-12-29', 1);
   assert.deepEqual([r.late, r.wait, r.short[0].arrive], [false, '2026-12-26', '2026-12-26']);
@@ -2553,7 +2553,7 @@ test('納期回答書：間に合わないときは見込みに営業日の余�
   assert.throws(() => E.readBackup(JSON.stringify(b)), /壊れて/);
   assert.deepEqual(E.rewind(st).replies.map(x => [x.v, x.off]), [[1, 0]]);
 });
-test('納期回答書：分納は回ごとに1行。後から増えた回と、届く日の分からない材料を知らせる。見積書には材料の前提が残る', () => {
+test('納期回答書：分納は回ごとに1行。後から増えた回と、入荷日の分からない材料を知らせる。見積書には材料の前提が残る', () => {
   const st = E.sample('2026-12-25'), j = st.jobs.find(j => j.siteId === 's3' && !E.started(st, j));
   st.replies[0].rows[0].ans.d = '2027-02-01';
   const s = E.splitSite(st, 's3', [E.bundles(j)[0].key], { date: '2027-01-20', due: 36000 });
@@ -2561,10 +2561,10 @@ test('納期回答書：分納は回ごとに1行。後から増えた回と、�
   assert.deepEqual(E.replySlips(st)[0].more, [s.id]);
   for (const v of st.vendors) v.items = [];
   const p = E.replyPlan(st, 's3');
-  assert.match(p.bad, /材料の届く日/);
+  assert.match(p.bad, /材料の入荷日/);
   assert.ok(p.rows.some(r => r.cond.some(c => c.k === 'mat' && !c.d && c.name === 'D19 SD345 5.5m')));
   assert.ok(E.replySlips(st)[0].lost.length);
-  assert.throws(() => E.makeReply(st, 's3', { sales: 'A', desk: 'B' }), /材料の届く日/);
+  assert.throws(() => E.makeReply(st, 's3', { sales: 'A', desk: 'B' }), /材料の入荷日/);
   const q = E.makeQuote(st, { name: 'x', client: 'k1', date: '2027-02-10', due: 36000, until: '2027-01-10', items: [{ part: 'a', shape: 'I', dia: 25, g: 'SD345', dims: [5000], count: 900 }] });
   assert.equal(q.wait, '?');
 });

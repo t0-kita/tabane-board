@@ -72,7 +72,7 @@ export function Holidays() {
   return (
     <section id="holiday">
       <h2>工場の休み</h2>
-      <p>毎週の休みを選び、違う日だけ表の日付を押して入れ替えます。終わる見込みも、材料が届く日も、休みをとばして計算します。</p>
+      <p>毎週の休みを選び、違う日だけ表の日付を押して入れ替えます。終わる見込みも、材料の入荷日も、休みをとばして計算します。</p>
       <div className="row">
         <b>毎週の休み</b>
         <WeekPick label="毎週の休み" on={st.cal.week} onPick={week => save({ week }, '毎週の休みを変えました')} />

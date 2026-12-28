@@ -62,7 +62,7 @@ export function printNow(paper) {
   window.print();
 }
 
-export const arrived = o => o && `${mt(o)}を${num(o.qty)}本、${E.placeName(app.st, E.lineOf(app.st, o.dia, o.len, o.g).home)}に入庫しました${o.left ? `。残り${num(o.left)}本は${o.due ? `${md(o.due)}に届く予定です` : '届く日が未定です'}` : ''}`;
+export const arrived = o => o && `${mt(o)}を${num(o.qty)}本、${E.placeName(app.st, E.lineOf(app.st, o.dia, o.len, o.g).home)}に入庫しました${o.left ? `。残り${num(o.left)}本は${o.due ? `${md(o.due)}に入荷予定です` : '入荷日が未定です'}` : ''}`;
 
 const plain = {
   // ---- 画面の行き来 ----

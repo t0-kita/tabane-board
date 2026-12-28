@@ -212,7 +212,7 @@ function Effect({ k, d, site, ch }) {
     <>
       <Blocked l={k.blocked} />
       <p className={`lmsg${warn ? ' ng' : ''}`}>
-        {k.can[1] === null ? '材料の届く日が分からないので、出荷できる時刻を計算できません' : k.late ? (already ? `今の出荷日時には、変える前から間に合いません${k.can[1] > k.can[0] + 60 ? '。変えると、さらに遅れます' : k.can[1] < k.can[0] - 60 ? '。変えると、遅れは減ります' : ''}` : '変えると、今の出荷日時に間に合いません') : late.length || dead.length ? 'この現場は間に合いますが、ほかの現場が遅れます' : k.over.length ? 'ほかの現場が、回答した日に間に合いません' : '今の出荷日時に間に合います'}
+        {k.can[1] === null ? '材料の入荷日が分からないので、出荷できる時刻を計算できません' : k.late ? (already ? `今の出荷日時には、変える前から間に合いません${k.can[1] > k.can[0] + 60 ? '。変えると、さらに遅れます' : k.can[1] < k.can[0] - 60 ? '。変えると、遅れは減ります' : ''}` : '変えると、今の出荷日時に間に合いません') : late.length || dead.length ? 'この現場は間に合いますが、ほかの現場が遅れます' : k.over.length ? 'ほかの現場が、回答した日に間に合いません' : '今の出荷日時に間に合います'}
       </p>
       <ul className="rks">{k.rows.map((x, i) => <What key={i} x={x} />)}</ul>
       <dl>
@@ -227,7 +227,7 @@ function Effect({ k, d, site, ch }) {
           {k.cond.some(c => c.k === 'tight') && <><br /><span className="sub">余裕が決めた日数より少ないので、回答するときに生産管理の確認が要ります</span></>}
         </dd>
         <dt>足りなくなる材料</dt>
-        <dd>{k.short.length ? joinBr(k.short.map(x => <span key={mt(x)}>{mt(x)} {num(x.bars)}本<br /><span className="sub">{x.arrive ? `今日発注すると${md(x.arrive)}に届く` : '扱う仕入れ先が未登録'}</span></span>)) : 'なし'}</dd>
+        <dd>{k.short.length ? joinBr(k.short.map(x => <span key={mt(x)}>{mt(x)} {num(x.bars)}本<br /><span className="sub">{x.arrive ? `今日発注すると${md(x.arrive)}に入荷予定` : '扱う仕入れ先が未登録'}</span></span>)) : 'なし'}</dd>
         {k.spare.length > 0 && <><dt>余る発注中の材料</dt><dd>{joinBr(k.spare.map(x => <span key={mt(x)}>{mt(x)} {num(x.bars)}本</span>))}<br /><span className="sub">取り消すかは、<a href="#buy">発注</a>で決めてください</span></dd></>}
         <dt>売値</dt>
         <dd>{k.sell[1] === null ? '未定' : k.sum ? `一式 ${yenR(k.sell[0])}${d.sum === 'new' ? ` → ${yenR(k.sell[1])}` : '（変わりません）'}` : <>{yenR(k.sell[0] ?? 0)} → <b>{yenR(k.sell[1])}</b>（{sg(k.sell[1] - (k.sell[0] ?? 0), yenR)}）</>}</dd>

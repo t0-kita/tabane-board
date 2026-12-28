@@ -1317,7 +1317,7 @@
     const day = 'Q' + st.date.replace(/-/g, '') + '-', n = Math.max(0, ...st.quotes.filter(x => x.no.startsWith(day)).map(x => +x.no.slice(day.length))) + 1;
     const q = { id: 'q' + day.slice(1) + n, no: day + n, made: st.date, name, client, to: c.name, toInfo: contactOf(st, 'clients', client), own: { ...st.own }, date, due, until, items: l, extras, kg, sell: { kind: sell.kind, v: sell.v }, sum, rate: TAX, tax, total: sum + tax, state: 'open', why: '', site: '' };
     const r = checkQuote(st, { ...q, sell: null });
-    if (r.short.length) q.wait = r.wait || '?'; // 出荷の予定の前提。足りない材料が届く日（'?'＝分からない）
+    if (r.short.length) q.wait = r.wait || '?'; // 出荷の予定の前提。足りない材料の入荷日（'?'＝分からない）
     st.quotes.push(q);
     return q;
   }
@@ -1348,7 +1348,7 @@
     q.state = 'open'; q.why = '';
   }
   // 見積の終わりを決めている所。一番遅く終わる加工を、今から順にたどり、一番長く待つ所を1つ返す
-  // why：mat＝材料が届く日（day）、queue＝その機械（m）で先に入っている加工（site＝その現場、own＝同じ見積の加工）、hold＝機械を止める予定、none＝待ちは少ない（m＝一番長くかかる機械、work＝その時間）
+  // why：mat＝材料の入荷日（day）、queue＝その機械（m）で先に入っている加工（site＝その現場、own＝同じ見積の加工）、hold＝機械を止める予定、none＝待ちは少ない（m＝一番長くかかる機械、work＝その時間）
   // sec＝待ち（働く時間の秒）、other＝同じ工程ができて、待つ間ずっと空いている機械、last＝一番遅く終わる加工のid、no＝それが見積の何件目か（checkQuote が足す）
   const WAIT_MIN = 30 * 60; // これより短い待ちは、機械を名指ししない
   function quoteWait(st, mine, fc, segs) {
@@ -1373,7 +1373,7 @@
   }
   // 今の予定の最後に入れてみて、受けてよいかを調べる。st は変えない
   // finish＝終わる見込み、late＝希望の日時に遅れるか（分からなければ null）、sorted＝順番を組み直せば全部間に合うか、
-  // short＝足りない材料 {dia, g, len, bars, vendor, arrive＝今日発注したら届く日}、hurt＝新しく遅れる現場のid、over＝載るトラックがない
+  // short＝足りない材料 {dia, g, len, bars, vendor, arrive＝今日発注したときの入荷日}、hurt＝新しく遅れる現場のid、over＝載るトラックがない
   // slow＝終わりを決めている所（quoteWait）、less＝順番を組み直すと、その機械での待ちが減るか
   function checkQuote(st, q) {
     const c = structuredClone(st), s = newSite(c, q.name || '', q.date, q.due, q.client), mine = q.items.map(x => addJob(c, { ...x, siteId: s.id }));
@@ -1381,7 +1381,7 @@
     s.sell = money && { kind: 'sum', v: money.sum };
     const g = grossOf(c, s), cost = siteCost(c, s), h = haulFor(c, s), all = shortages(c), own = all.filter(x => x.siteId === s.id);
     const short = own.map(x => { const v = vendorFor(st, x); return { jobId: x.jobId, dia: x.dia, g: x.g, len: x.len, bars: x.bars, vendor: v, arrive: v ? arrivalDate(st, v) : null }; });
-    // 足りない材料は届いたことにして、この見積の加工だけは、届く日まで始めない。ほかの現場は、入れる前と同じ条件で比べる
+    // 足りない材料は届いたことにして、この見積の加工だけは、入荷日まで始めない。ほかの現場は、入れる前と同じ条件で比べる
     const base = structuredClone(st);
     for (const x of all) { receive(c, x.dia, x.len, x.bars, '', '入庫', x.g); if (x.siteId !== s.id) receive(base, x.dia, x.len, x.bars, '', '入庫', x.g); }
     for (const x of short) if (x.arrive) byId(c.jobs, x.jobId).day = x.arrive;
@@ -1879,7 +1879,7 @@
       Object.assign(p, { close, payM, payD });
     }
     if ('lead' in ch) {
-      if (!Number.isInteger(ch.lead) || ch.lead < 0 || ch.lead > 60) throw new Error('届くまでの日数は、0〜60の整数で入れてください。');
+      if (!Number.isInteger(ch.lead) || ch.lead < 0 || ch.lead > 60) throw new Error('入荷までの日数は、0〜60の整数で入れてください。');
       p.lead = ch.lead;
     }
     if ('slack' in ch) {
@@ -1948,11 +1948,11 @@
   // その材料の仕入れ先のid。同じ長さがなければ、同じ太さと鋼種を扱う所。なければ空
   const vendorFor = (st, x) => offerFor(st, x.dia, x.len, x.g).id || st.vendors.find(v => v.items.some(y => y.dia === x.dia && y.g === x.g))?.id || '';
   function setBuy(st, dia, len, id, g = stdG(dia)) { st.buy[matKey(dia, len, g)] = id; }
-  // 今日発注したら届く日。工場が全員休みの日なら、次に開く日にする
+  // 今日発注したときの入荷日。工場が全員休みの日なら、次に開く日にする
   function arrivalDate(st, vendor) {
     const v = byId(st.vendors, vendor);
     if (!v) return null;
-    // 日数は仕入れ先の営業日で数える。届く日は、仕入れ先も工場も開いている日
+    // 日数は仕入れ先の営業日で数える。入荷日は、仕入れ先も工場も開いている日
     const shut = d => v.off.includes(dowOf(d)) || v.ex.includes(d) || (v.hol && !!holiday(d));
     let d = st.date;
     for (let i = 0, n = v.lead; n > 0 && i < 400; i++) { d = addDays(d, 1); if (!shut(d)) n--; }
@@ -1960,7 +1960,7 @@
     return d;
   }
   function setArrival(st, id, date) {
-    if (date !== null && (!validDate(date) || date < byId(st.orders, id).d)) throw new Error('届く予定日は、発注した日より後の日付を入れてください。');
+    if (date !== null && (!validDate(date) || date < byId(st.orders, id).d)) throw new Error('入荷予定日は、発注した日より後の日付を入れてください。');
     byId(st.orders, id).due = date;
   }
 
@@ -2177,7 +2177,7 @@
     for (const x of [...st.stock, ...st.orders, ...st.jobs]) x.g ??= stdG(x.dia);
     st.partySeq ??= 0;
     st.clients ||= [];   // 出荷先 {id, name, addr, person（担当者）, tel, mail}
-    st.vendors ||= [];   // 仕入れ先 {id, name, addr, person, tel, mail, lead（届くまでの日数）}
+    st.vendors ||= [];   // 仕入れ先 {id, name, addr, person, tel, mail, lead（入荷までの日数）}
     st.buy ||= {};       // {'太さ-長さ-鋼種': 仕入れ先のid}。複数の仕入れ先が扱う材料で、人が選んだもの
     // 太さごとに仕入れ先を決めていた頃のデータは、扱う材料（単価は未定）に置きかえる
     for (const v of st.vendors) v.items ||= st.stock.filter(s => !s.off && st.buy[s.dia] === v.id).map(s => ({ dia: s.dia, len: s.len, price: null })).sort((a, b) => a.dia - b.dia || a.len - b.len);
@@ -2518,7 +2518,7 @@
     st.pos.push(p);
     return p;
   }
-  // 届いた材料を入庫する。rows＝ヒート番号ごとの本数 [{heat, qty}]。発注より少なければ、残りを待つ（rest: 'wait'、due＝次に届く日）か、打ち切る（'end'）
+  // 届いた材料を入庫する。rows＝ヒート番号ごとの本数 [{heat, qty}]。発注より少なければ、残りを待つ（rest: 'wait'、due＝次の入荷日）か、打ち切る（'end'）
   function arrive(st, id, { rows, sheet = false, cert = '', rest = 'wait', due } = {}) {
     const o = byId(st.orders, id);
     if (!o) return;
@@ -2527,7 +2527,7 @@
     if (rows.length > 1 && rows.some(r => !r.heat)) throw new Error('行を分けたときは、どの行にもヒート番号を入れてください。');
     if (new Set(rows.map(r => r.heat)).size !== rows.length) throw new Error('同じヒート番号の行があります。1行にまとめてください。');
     const n = rows.reduce((a, r) => a + r.qty, 0), left = o.qty - n, vendor = o.vendor ? partyOf(st, 'vendors', o.vendor) : '';
-    if (left > 0 && rest === 'wait' && due !== undefined && due !== null && (!validDate(due) || due < st.date)) throw new Error('残りが届く日は、今日以降の日付を入れてください。');
+    if (left > 0 && rest === 'wait' && due !== undefined && due !== null && (!validDate(due) || due < st.date)) throw new Error('残りの入荷日は、今日以降の日付を入れてください。');
     for (const r of rows) {
       receive(st, o.dia, o.len, r.qty, undefined, vendor ? `入庫（${vendor}）` : '入庫', o.g);
       const x = { id: ++st.lotSeq, d: st.date, t: st.now, dia: o.dia, len: o.len, g: o.g, qty: r.qty, left: r.qty, heat: '', cert: '', sheet: false, vendor, po: o.po || '', vid: o.vendor, price: o.price };
@@ -3272,7 +3272,7 @@
       for (const s of st.sites) if ((!s.shippedAt || done) && !inRun.has(s.id) && s.date >= st.date && st.jobs.some(j => j.siteId === s.id)) add('site-' + s.id, (s.shippedAt ? '出荷済み ' : '出荷 ') + siteName(st, s), span(s.date, s.due, s.due + 1800), info(s) + (s.shippedAt ? '' : '\n配車は未定'));
     }
     if (kinds.includes('event')) for (const x of st.events) add('event-' + x.id, x.title, span(x.date, x.a, x.b), x.target ? (x.target === 'all' ? 'すべての機械' : byId(st.machines, x.target)?.name || '機械') + 'を止めます' : '');
-    if (kinds.includes('arrive')) for (const o of st.orders) if (o.due && o.due >= st.date) add('order-' + o.id, `材料が届く ${matName(o)} ${o.qty}本`, whole(o.due), partyOf(st, 'vendors', o.vendor));
+    if (kinds.includes('arrive')) for (const o of st.orders) if (o.due && o.due >= st.date) add('order-' + o.id, `材料の入荷 ${matName(o)} ${o.qty}本`, whole(o.due), partyOf(st, 'vendors', o.vendor));
     if (kinds.includes('work')) {
       const segs = [], seen = {};
       forecast(st, segs);
@@ -3300,7 +3300,7 @@
   // 分納の現場は、全部の回を1枚にまとめる。group＝もとの現場のid
   const DELAY = ['材料の入荷待ち', '加工の混み合い', '工場の休み', '弊社の都合']; // お客様に伝える、遅れの理由。機械の故障などの詳しいことは書かない
   const groupId = s => s.group || s.id;
-  // 足りない材料が届く日（発注中なら予定日、まだなら今日発注したら届く日）から加工を始めたときの予定。1回作れば、全部の現場に使える
+  // 足りない材料の入荷日（発注中なら予定日、まだなら今日発注したときの入荷日）から加工を始めたときの予定。1回作れば、全部の現場に使える
   function replyCtx(st) {
     const c = structuredClone(st), come = {};
     for (const x of supply(st)) {
@@ -3308,7 +3308,7 @@
       if (x.got) l.push(x.due >= st.date ? x.due : ''); // 予定日を過ぎても届いていない分は、いつ届くか分からない
       if (x.left) { l.push(v ? arrivalDate(st, v) : ''); a.buy = true; }
       const d = l.includes('') ? '' : l.sort().at(-1), j = byId(c.jobs, x.jobId), m = matName(x);
-      if (!d) { a.ok = false; if (!a.lost.includes(m)) a.lost.push(m); } else if (d > a.d) a.d = d; // lost＝届く日の分からない材料
+      if (!d) { a.ok = false; if (!a.lost.includes(m)) a.lost.push(m); } else if (d > a.d) a.d = d; // lost＝入荷日の分からない材料
       if (!a.mats.includes(m)) a.mats.push(m);
       receive(c, x.dia, x.len, x.bars, '', '入庫', x.g);
       if (d > j.day) j.day = d;
@@ -3380,7 +3380,7 @@
     });
     const open = rows.filter(r => !r.done), need = open.some(r => r.cond.length);
     const sig = open.map(r => [r.site, r.ask.d, r.ask.t, r.ans && r.ans.d + '+' + r.ans.t, ...r.cond.map(q => q.k + (q.d ?? ''))].join('_')).join('/');
-    const bad = !open.length ? 'これから出荷する加工がありません。' : !c ? '出荷先が決まっていません。先に出荷先を決めてください。' : open.some(r => !r.ans) ? '材料の届く日が分からないので、出荷できる日を計算できません。' : '';
+    const bad = !open.length ? 'これから出荷する加工がありません。' : !c ? '出荷先が決まっていません。先に出荷先を決めてください。' : open.some(r => !r.ans) ? '材料の入荷日が分からないので、出荷できる日を計算できません。' : '';
     return { group, sites, rows, need, ok: st.replyOk[group]?.sig === sig ? st.replyOk[group] : null, sig, bad, prev };
   }
   // 「この日で出してよい」。画面で見ていた内容（sig）から変わっていたら断る

@@ -160,8 +160,8 @@ function Paste({ q, change }) {
 
 // 受けてよいかの一言。材料が足りないときは、届くことが条件だと必ず書く
 function answer(r, q) {
-  const when1 = r.wait ? `材料が${md(r.wait)}に届けば` : '', but = `${when1}間に合いますが`;
-  const text = r.late === null ? '終わる時刻が分かりません' : r.late ? `希望の日時に${mins(r.by)}遅れます` : r.hurt.length ? `${but}、ほかの現場が遅れます` : r.over ? `${but}、載るトラックがありません` : r.off ? '希望の出荷日は、工場が休みです' : r.wait === q.date ? `材料が届くのは、出荷と同じ${md(r.wait)}です。朝に届かないと遅れます` : r.wait ? `${when1}、間に合います` : '希望の日時に間に合います';
+  const when1 = r.wait ? `材料が${md(r.wait)}に入荷すれば` : '', but = `${when1}間に合いますが`;
+  const text = r.late === null ? '終わる時刻が分かりません' : r.late ? `希望の日時に${mins(r.by)}遅れます` : r.hurt.length ? `${but}、ほかの現場が遅れます` : r.over ? `${but}、載るトラックがありません` : r.off ? '希望の出荷日は、工場が休みです' : r.wait === q.date ? `材料の入荷は、出荷と同じ${md(r.wait)}です。朝に入荷しないと遅れます` : r.wait ? `${when1}、間に合います` : '希望の日時に間に合います';
   return { text, when1, ng: r.late !== false || r.hurt.length > 0 || r.over || r.off || r.wait === q.date };
 }
 // スマホだけ：答えが入力欄の下に隠れるので、上に1行で出しておく。押すと詳しい答えへ
@@ -181,7 +181,7 @@ function Slow({ r, q }) {
   if (w.why === 'none' && !r.late) return 'なし';
   const text = w.why === 'none' ? `待ちは少なく、加工の時間で決まっています（${nm(w.m)}で${about(w.work)}）` : w.why === 'mat' ? (r.late ? `主に材料が届く日（${md(w.day)}）の待ちで遅れます` : `材料が届く日（${md(w.day)}）まで待ちます`) : r.late ? `主に${nm(w.m)}の待ちで遅れます（夜と休みを除いて${about(w.sec)}）` : `${nm(w.m)}で${about(w.sec)}待ちます（夜と休みを除く）`;
   const why = w.why === 'hold' ? '機械を止める予定が入っています。' : w.why !== 'queue' ? '' : w.own ? 'この見積のほかの加工が先に入っています。' : w.site ? `「${nS(E.byId(st.sites, w.site))}」などの加工が先に入っています。` : '';
-  // 足りない材料があるときは、上の「材料が届けば」と別の話に見えないように、どの加工のことかを書く
+  // 足りない材料があるときは、上の「材料が入荷すれば」と別の話に見えないように、どの加工のことかを書く
   const after = r.short.some(x => x.jobId === w.last);
   return w.why === 'mat' ? text : <>{after && '材料が届いたあと、'}{text}<br /><span className="sub">{r.short.length > 0 && !after && `材料を待たない${w.no}件目の「${q.items[w.no - 1].part}」の加工です。`}{why}{w.other?.length > 0 && `${w.other.map(nm).join('、')}でもできます。その間は空いています（機械は受注のあとに変えられます）。`}</span></>;
 }

@@ -36,7 +36,7 @@ export default function Quote() {
   const value = { name: q.name, date: q.date, due, until: q.until, items, extras, sell: q.v === '' ? null : { kind: q.kind, v: readNum(q.v) } };
   const c = structuredClone(st), saved = E.byId(st.clients, st.clients.find(x => x.name === q.client.trim())?.id);
   const price = saved?.price ?? null, sellOk = !value.sell || (Number.isInteger(value.sell.v) && value.sell.v > 0);
-  const stop = !q.rows.length ? '加工を1件以上入れてください。' : bad.some(Boolean) ? '左の加工を直すと、ここに納期と粗利が出ます。' : !Number.isFinite(due) ? '希望の出荷時刻を入れてください。' : '';
+  const stop = !q.rows.length ? '加工を1件以上入れてください。' : bad.some(Boolean) ? '加工を直すと、ここに納期と粗利が出ます。' : !Number.isFinite(due) ? '希望の出荷時刻を入れてください。' : '';
   const r = stop ? null : E.checkQuote(c, { ...value, items: items.map(x => (x.v > 0 ? x : { ...x, v: null })), extras: extras.filter(x => x.yen), client: saved?.id || '', sell: sellOk ? value.sell || (price != null ? { kind: 'ton', v: price } : null) : null });
   const none = stop ? [] : E.quoteNeeds(st, items).none; // 仕入れ先が決まっていない材料
   const last = q.mine ? E.quoteLast(st, q.date, items) : null, fit = E.quoteUntil(st, q.date, items); // fit＝有効期限の目安
@@ -169,7 +169,7 @@ function Top({ r, q, stop, to }) {
   const a = r && answer(r, q), g = r?.gross;
   return (
     <button type="button" className={`qans${a?.ng ? ' ng' : ''}`} onClick={() => to.current.scrollIntoView({ behavior: 'smooth' })}>
-      <span>{a ? <><b>{a.text}</b>{g != null && <> <span className={g < 0 ? 'bad' : undefined} style={{ display: 'inline-block', fontWeight: g < 0 ? 700 : 400 }}>{g < 0 ? `${yenR(-g)}の赤字` : `粗利 ${yenR(g)}`}</span></>}</> : stop.replace('左の', '下の').replace('ここに', '')}</span><span aria-hidden="true">▼</span>
+      <span>{a ? <><b>{a.text}</b>{g != null && <> <span className={g < 0 ? 'bad' : undefined} style={{ display: 'inline-block', fontWeight: g < 0 ? 700 : 400 }}>{g < 0 ? `${yenR(-g)}の赤字` : `粗利 ${yenR(g)}`}</span></>}</> : stop.replace('ここに', '')}</span><span aria-hidden="true">▼</span>
     </button>
   );
 }

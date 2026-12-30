@@ -2,7 +2,7 @@
 import { setProcToast } from '../actions.js';
 import { E } from '../lib/engine.js';
 import { mt, matKey } from '../lib/factory.js';
-import { yen } from '../lib/format.js';
+import { yen, num } from '../lib/format.js';
 import { tryToast, useApp } from '../store.js';
 import { CardTable } from '../ui/CardTable.jsx';
 import { Field } from '../ui/Field.jsx';
@@ -47,7 +47,7 @@ export default function Price() {
     <>
       <h1>単価</h1>
       <p>原価と粗利の計算に使う金額は、すべてここで変えられます。どれも税抜きで、変えるとすぐに保存されます。</p>
-      {no ? <p className="bad">未登録の単価が{no}つあります。</p> : null}
+      {no ? <p className="bad">未登録の単価が{num(no)}件あります。</p> : null}
       <h2>売値</h2>
       <p className="sub">
         1tあたりの金額です。現場ごとに決めた金額は、<a href="#cost">原価と粗利</a>で変えられます。

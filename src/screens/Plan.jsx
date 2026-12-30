@@ -97,7 +97,7 @@ function DayPlan() {
     tcar = un.length
       ? `${name(D)}は、${un.length}現場の配車が決まっていません`
       : bad
-        ? `${name(D)}は、見直す便が${bad}つあります`
+        ? `${name(D)}は、見直す便が${num(bad)}件あります`
         : runs.length
           ? `${name(D)}の配車はそろっています`
           : `${name(D)}の出荷はありません`;

@@ -22,7 +22,7 @@ export default function Board() {
   const open = S.filter(x => x.key !== 'shipped' && x.key !== 'empty'),
     T = todos(S);
   const title = T.length
-    ? `対応が必要なことが${T.length}つあります`
+    ? `対応が必要なことが${num(T.length)}件あります`
     : open.some(x => x.key === 'material')
       ? '発注した材料の入荷を待っています'
       : open.length

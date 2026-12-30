@@ -159,7 +159,7 @@ export default function Revise() {
         </div>
         <div>
           <div className="panel" aria-live="polite">
-            {!touched ? <p>左で本数や寸法を直すと、ここに、出荷日・材料・金額がどう変わるかが出ます。</p> : bad ? <p className="bad">{bad}</p> : <Effect k={k} d={d} site={site} ch={ch} />}
+            {!touched ? <p>本数や寸法を直すと、ここに、出荷日・材料・金額がどう変わるかが出ます。</p> : bad ? <p className="bad">{bad}</p> : <Effect k={k} d={d} site={site} ch={ch} />}
           </div>
           {k?.rows.length ? (
             <>

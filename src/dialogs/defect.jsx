@@ -7,7 +7,7 @@ import { app, closeDlg, tryDo, useApp } from '../store.js';
 import { Dialog } from '../ui/Dialog.jsx';
 import { Err, Pick } from '../ui/bits.jsx';
 
-// 記録できる加工：1本でもできているもの。出荷ずみは新しい順で、現場で見つかった不良だけ
+// 記録できる加工：1本でもできているもの。出荷済みは新しい順で、現場で見つかった不良だけ
 export const canMark = st => st.jobs.filter(j => !site(j).shippedAt && j.steps.some(s => s.done > 0));
 export const canSite = st => st.jobs.filter(j => site(j).shippedAt && E.siteLeft(st, j) > 0).sort((a, b) => (site(a).shippedOn > site(b).shippedOn ? -1 : site(a).shippedOn < site(b).shippedOn ? 1 : 0));
 
@@ -50,7 +50,7 @@ export function DefectDialog({ id, mid, at = 'work' }) {
         {id ? (
           <p><b>{nS(site(j))}</b> {j.part}、絵符 {E.tagNo(j)}{f.at === 'check' ? '' : `（${mc(f.mid).name}）`}</p>
         ) : (
-          <label>加工<select value={f.jobId} onChange={e => change(init(e.target.value))}>{[['出荷前', L], ['出荷ずみ（現場で見つかった不良）', S]].map(([k, l]) => l.length > 0 && <optgroup key={k} label={k}>{l.map(x => <option key={x.id} value={x.id}>{E.tagNo(x)} {x.part}（{nS(site(x))}{site(x).shippedAt ? `、${md(site(x).shippedOn)}出荷` : ''}）</option>)}</optgroup>)}</select></label>
+          <label>加工<select value={f.jobId} onChange={e => change(init(e.target.value))}>{[['出荷前', L], ['出荷済み（現場で見つかった不良）', S]].map(([k, l]) => l.length > 0 && <optgroup key={k} label={k}>{l.map(x => <option key={x.id} value={x.id}>{E.tagNo(x)} {x.part}（{nS(site(x))}{site(x).shippedAt ? `、${md(site(x).shippedOn)}出荷` : ''}）</option>)}</optgroup>)}</select></label>
         )}
         {!first && (
           <div>

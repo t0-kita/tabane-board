@@ -163,7 +163,7 @@ export default function Cost() {
                 )}の見込みです`
           : 'これから出荷する現場はありません'}
       </h1>
-      {noSell && noSell < open.length ? <p>売値が未登録の現場が{noSell}つあるので、合計の粗利は出していません。</p> : null}
+      {noSell && noSell < open.length ? <p>売値が未登録の現場が{num(noSell)}件あるので、合計の粗利は出していません。</p> : null}
       {miss.length ? <p className="bad">単価が未登録のものは、0円で計算しています：{miss.join('、')}</p> : null}
       <p>
         金額は税抜きです。<a href="#price">単価を変える</a>

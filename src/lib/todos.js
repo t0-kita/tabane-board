@@ -132,7 +132,7 @@ export function todos(S) {
     if (ng.length)
       T.push({
         t: `${hm(ng[0].r.t)}発の便を見直してください`,
-        s: ng[0].i.text + (ng.length > 1 ? `。ほかに${ng.length - 1}つあります` : ''),
+        s: ng[0].i.text + (ng.length > 1 ? `。ほかに${num(ng.length - 1)}件あります` : ''),
         b: '配車を見る',
         do: () => act.carDay(st.date),
       });

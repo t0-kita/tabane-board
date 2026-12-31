@@ -2,7 +2,7 @@
 import { useState, useRef } from 'react';
 import { act } from '../actions.js';
 import { E } from '../lib/engine.js';
-import { mt, nextG, stockLens, matKey } from '../lib/factory.js';
+import { mt, nS, nextG, stockLens, matKey } from '../lib/factory.js';
 import { accTxt, dueTxt, md, readNum, num, yen } from '../lib/format.js';
 import { tryToast, useApp, app } from '../store.js';
 import { CardTable } from '../ui/CardTable.jsx';
@@ -276,7 +276,7 @@ function Clients() {
               <Field type="number" inputMode="numeric" min="0" max="30" style={{ width: 110 }} value={p.slack} onCommit={v => setParty('clients', p, 'slack', readNum(v))} />
             </label>
           </Contact>
-          <p className="sub">これからの出荷：{l.length ? l.map(s => `${s.name}（${dueTxt(s)}）`).join('、') : 'なし'}</p>
+          <p className="sub">これからの出荷：{l.length ? l.map(s => `${nS(s)}（${dueTxt(s)}）`).join('、') : 'なし'}</p>
         </div>
       );
     }),

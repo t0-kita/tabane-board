@@ -113,7 +113,7 @@ export function todos(S) {
   const stuck = late.length > 0 && app.stuck?.key === stuckKey(st, late), w = stuck && waitStop(st, late), then = f => () => Date.now() - app.stuck.at > 500 && f(); // 「順番を組み直す」の二度押しで、次のボタンまで押さないように
   if (late.length)
     T.push({
-      t: `${late[0].s.name}${late.length > 1 ? `など${late.length}現場` : ''}が、出荷に${mins(late[0].late || 0)}遅れます`,
+      t: `${nS(late[0].s)}${late.length > 1 ? `など${late.length}現場` : ''}が、出荷に${mins(late[0].late || 0)}遅れます`,
       // 相談の行き先は「納期の回答」。いつなら出せるかの計算・回答書・了承の記録がそろっている
       ...(stuck
         ? { s: `組み直しても、遅れは減りません。${stuckTxt(w, late)}`, ...(w ? { b: '機械を見る', do: then(() => act.goM(w.m.id)) } : { b: '納期を回答する', do: then(() => openDlg('reply', { id: E.groupId(late[0].s) })) }) }
@@ -138,7 +138,7 @@ export function todos(S) {
       });
     if (u.length)
       T.push({
-        t: `${u[0].name}${u.length > 1 ? `など${u.length}現場` : ''}の配車が決まっていません`,
+        t: `${nS(u[0])}${u.length > 1 ? `など${u.length}現場` : ''}の配車が決まっていません`,
         s: `${dueTxt(u[0])} 出荷`,
         b: '配車を見る',
         do: () => act.carDay(st.date),

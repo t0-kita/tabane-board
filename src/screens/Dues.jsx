@@ -234,7 +234,7 @@ function Pick({ W }) {
       {cut.length > 0 && <p className="sub">{cut.map(r => r.to).join('、')}からは、振込手数料 {yenR(cut[0].fee)}を引いて振り込みます。</p>}
       {date >= st.date && date <= E.payLimit(E.addDays(st.date, 1)) && <p className="bad">振込日が近いので、銀行の受付の締め切りを確かめてください。</p>}
       {l.length > 0 && date === auto && date < l[0].due && <p className="sub">支払日の{md(l[0].due)}（{youbi(l[0].due)}）は銀行が休みなので、前の営業日にしています。</p>}
-      {late.length > 0 && <p className="bad">{late.map(p => p.to).join('、')}の支払日（{md(late[0].due)}）を過ぎます。</p>}
+      {late.length > 0 && <p className="bad">支払日を過ぎます：{[...new Set(late.map(p => p.due))].map(d => `${md(d)}（${[...new Set(late.filter(p => p.due === d).map(p => p.to))].join('、')}）`).join('、')}</p>}
       <Err>{er}</Err>
     </form>
   );

@@ -202,7 +202,7 @@ export default function Machine() {
                   <Shape sh={x.shape} />
                 </span>
                 <div className="qt">
-                  <b>{x.part}</b>（{site(x).name}）<br />
+                  <b>{x.part}</b>（{nS(site(x))}）<br />
                   <span className="sub">
                     絵符 {E.tagNo(x)}、{spec(x)}、{num(x.count)}本
                     {x.day > st.date ? (

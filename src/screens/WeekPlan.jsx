@@ -76,7 +76,7 @@ export default function WeekPlan() {
       p = Math.floor((s.done / j.count) * 100),
       end = s.done >= j.count,
       late = lateJ(j),
-      act = x.d === st.date && m.cur === j.id && x.t1 > st.now && x.t0 <= st.now,
+      running = x.d === st.date && m.cur === j.id && x.t1 > st.now && x.t0 <= st.now,
       ht = y(x.t1) - y(x.t0),
       i = ms.indexOf(ms.find(k => k.id === x.m)),
       free = !E.started(st, j),
@@ -93,7 +93,7 @@ export default function WeekPlan() {
     return (
       <button
         key={key}
-        className={`wb${mv ? ' mv' : ''} ${late ? 'ng' : end ? 'dn' : st0 ? 'end' : ''}${act ? ' act' : ''}`}
+        className={`wb${mv ? ' mv' : ''} ${late ? 'ng' : end ? 'dn' : st0 ? 'end' : ''}${running ? ' act' : ''}`}
         style={{
           top: `${y(x.t0)}px`,
           height: `${Math.max(5, ht)}px`,

@@ -158,7 +158,7 @@ function DayPlan() {
           <div className="lane">
             {grid}
             {l.map(({ r, c }) => {
-              const n = r.sites.map(id => E.byId(st.sites, id).name).join('、');
+              const n = r.sites.map(id => nS(E.byId(st.sites, id))).join('、');
               return box(
                 r.t,
                 r.back,
@@ -266,7 +266,7 @@ function DayPlan() {
                       {r.driver ? `　${r.driver}さん` : ''}
                       {c.done ? <span className="sub">出荷済み</span> : null}
                       <br />
-                      {r.sites.map(id => E.byId(st.sites, id).name).join('、')}
+                      {r.sites.map(id => nS(E.byId(st.sites, id))).join('、')}
                       {r.sites.length > 1 ? <span className="sub">（相乗り）</span> : null}
                       {c.truck ? (
                         <div className="haul" style={{ marginTop: 4 }}>
@@ -316,7 +316,7 @@ function DayPlan() {
                               x.b,
                               E.started(st, x.j) ? 'end' : '',
                               E.tagNo(x.j) + (x.j.day || x.j.fixed ? ' 指定' : ''),
-                              `${hm(x.a)}〜${hm(x.b)} ${E.tagNo(x.j)} ${site(x.j).name} ${x.j.part}${x.j.day || x.j.fixed ? '（指定あり）' : ''}`,
+                              `${hm(x.a)}〜${hm(x.b)} ${E.tagNo(x.j)} ${nS(site(x.j))} ${x.j.part}${x.j.day || x.j.fixed ? '（指定あり）' : ''}`,
                               E.started(st, x.j) ? undefined : () => openDlg('job', { id: x.id }),
                             ),
                           )}
@@ -345,7 +345,7 @@ function DayPlan() {
                         <td>
                           {E.tagNo(x.j)} {x.j.part}
                         </td>
-                        <td>{site(x.j).name}</td>
+                        <td>{nS(site(x.j))}</td>
                         <td className="n">
                           {E.started(st, x.j) ? (
                             <span className="sub">始めています</span>

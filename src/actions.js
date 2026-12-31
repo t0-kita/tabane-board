@@ -5,7 +5,7 @@ import { ASK, withAsk } from './ask.js';
 import { openMove } from './dialogs/material.jsx';
 import { E } from './lib/engine.js';
 import { SEE } from './lib/env.js';
-import { mc, machineId, mt, nextTxt, planDay, setupTxt, stuckKey, stuckTxt, waitStop } from './lib/factory.js';
+import { mc, machineId, mt, nS, nextTxt, planDay, setupTxt, stuckKey, stuckTxt, waitStop } from './lib/factory.js';
 import { hm, md, mondayOf, mins, num, today } from './lib/format.js';
 import { store, DRAFT, PLAN } from './lib/storage.js';
 import { app, emit, snapshot, saveSt, toast, commit, set, openDlg, tryToast, closeDlg, tryDo, fail } from './store.js';
@@ -151,10 +151,10 @@ const plain = {
   loadO: id => openDlg('load', { id }),
   splitO: id => { closeDlg('load'); openDlg('split', { id }); },
   ship: print => {
-    const { id } = app.dlg.load, s = E.byId(app.st.sites, id), er = tryDo(c => E.ship(c, id));
+    const { id } = app.dlg.load, er = tryDo(c => E.ship(c, id));
     if (er) return openDlg('load', { id, msg: { t: er, bad: true } });
     closeDlg('load');
-    toast(`${s.name}を出荷しました`, true, ['請求書を作る', 'bills']);
+    toast(`${nS(E.byId(app.st.sites, id))}を出荷しました`, true, ['請求書を作る', 'bills']);
     if (print) showPaper({ kind: 'note', id, shipped: true });
   },
 

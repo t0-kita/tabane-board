@@ -86,7 +86,7 @@ export default function Buy() {
                         <select value={f.id} onChange={e => setBuy(r, e.target.value)} aria-label={`${mt(r)}の仕入れ先`}>
                           {l.map(v => (
                             <option key={v.id} value={v.id}>
-                              {v.name}（{yenT(v.price)}、{md(E.arrivalDate(st, v.id))}着）
+                              {v.name}（{yenT(v.price)}、{md(E.arrivalDate(st, v.id))}入荷）
                             </option>
                           ))}
                         </select>

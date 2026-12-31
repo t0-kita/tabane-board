@@ -974,6 +974,42 @@ test('分納：終わった加工と始めていない加工を束で分け、�
   assert.deepEqual([st.sites.length, tags(on('s2')), done.nos, E.siteName(st, E.byId(st.sites, 's2'))], [n0, all, undefined, '駅前マンション 3階']);
   assert.ok(E.forecast(st));
 });
+test('分納：要らなくなって0本の加工があっても、全部の束は新しい回に回せない。ほかの回へは移せる', () => {
+  const st = E.sample('2026-12-25'), on = id => st.jobs.filter(j => j.siteId === id), keys = id => on(id).flatMap(E.bundles).map(u => u.key), next = { date: E.addDays(st.date, 1), due: 36000 };
+  for (let i = 0; i < 600 && !on('s1').every(E.jobDone); i++) E.advance(st, 60);
+  const [a, b] = on('s1');
+  assert.ok(E.jobDone(a) && E.jobDone(b) && E.bundles(b).length > 1);
+  E.revise(st, 's1', { void: { [a.id]: { n: a.count, to: 'scrap' } } }, { why: 'お客様の設計変更', person: '見本' });
+  const was = JSON.stringify(st), chg = E.siteCost(st, E.byId(st.sites, 's1')).chg;
+  assert.throws(() => E.splitSite(st, 's1', keys('s1'), next), /全部の束を選んでいます/);
+  assert.equal(JSON.stringify(st), was);
+  const d = E.splitSite(st, 's1', [keys('s1')[0]], next);
+  E.splitSite(st, 's1', keys('s1'), { to: d.id }); // 残りも移すと元の回は無くなり、0本の加工にかかった額も付いていく
+  assert.deepEqual([E.byId(st.sites, 's1'), on(d.id).length, on('s1').length, st.revs[0].site], [undefined, 2, 0, d.id]);
+  assert.ok(chg > 0 && Math.abs(E.siteCost(st, d).chg - chg) < 1);
+  E.readBackup(E.makeBackup(st));
+  for (const u of on(d.id).flatMap(E.bundles)) E.loadTag(st, d.id, u.tag);
+  E.ship(st, d.id);
+});
+test('分納：元の回の束を全部移しても、バックアップでき、見積の番号が請求書と納期回答書に付く', () => {
+  const st = E.sample('2026-12-25'), next = { date: E.addDays(st.date, 1), due: 36000 };
+  const q = st.quotes.find(q => q.state === 'open') || E.makeQuote(st, { name: '見本ビル', client: 'k1', date: next.date, due: 30000, items: [] }), s = E.acceptQuote(st, q.id, { date: '2026-12-28', due: 30000 });
+  if (st.jobs.filter(j => j.siteId === s.id).length < 2) E.addJob(st, { siteId: s.id, part: '補強', shape: 'I', dia: 13, g: 'SD295', dims: [2000], count: 6 });
+  s.sell = { kind: 'sum', v: q.sum };
+  const on = id => st.jobs.filter(j => j.siteId === id), keys = l => l.flatMap(E.bundles).map(u => u.key), [a, b] = on(s.id);
+  const d = E.splitSite(st, s.id, keys([a]), { date: '2026-12-29', due: 36000 });
+  E.revise(st, s.id, { edit: { [b.id]: { ...E.specOf(b), part: '名前だけ' } } }, { why: 'お客様の設計変更', person: '見本', keep: true });
+  const old = structuredClone(st.revs);
+  E.splitSite(st, s.id, keys(on(s.id)), { to: d.id });
+  assert.deepEqual([E.byId(st.sites, s.id), st.revs[0].site], [undefined, d.id]);
+  E.readBackup(E.makeBackup(st));
+  const c = structuredClone(st); c.revs = old; // 前の版で、無くなった回を指したまま残ったデータも、開けば直る
+  assert.equal(E.readBackup(E.makeBackup(c)).st.revs[0].site, d.id);
+  const p = E.replyPlan(st, E.groupId(d)); if (p.need) E.okReply(st, E.groupId(d), p.sig);
+  assert.equal(E.makeReply(st, E.groupId(d), { sales: '見本A', desk: '見本B' }).quote, q.no);
+  Object.assign(d, { shippedAt: 40000, shippedOn: st.date });
+  assert.equal(E.makeBill(st, d.client, { sites: [d.id], date: st.date, due: '2027-01-31' }).items[0].quote, q.no);
+});
 test('分納：始めていない加工は待ち順の後ろに回り、前の回だけ先に出荷できる', () => {
   const st = E.sample('2026-12-25'), site = E.byId(st.sites, 's3'), j = st.jobs.find(x => x.siteId === 's3' && !E.started(st, x) && E.bundleCount(x) > 1), b = E.bundles(j), run = st.jobs.find(x => x.siteId === 's3' && E.started(st, x) && !E.jobDone(x));
   if (E.bundleCount(run) > 1) assert.throws(() => E.splitSite(st, 's3', [E.bundles(run)[0].key], { date: '2099-01-01', due: 0 }), /途中/);
@@ -1969,6 +2005,13 @@ test('見本の1本あたりの時間：空欄がなく、太いほど、曲げ�
   }
 });
 
+test('時間だけ最初に戻す：見本の出来事で止まる機械を削除していても戻せる', () => {
+  const st = E.sample('2026-12-25'), m = E.byId(st.machines, 'a2'), busy = () => st.jobs.some(j => { const s = E.stepOf(j, m); return s && E.started(st, j) && s.done < j.count; });
+  for (let i = 0; i < 600 && busy(); i++) { E.advance(st, 60); if (m.stop) E.resume(st, 'a2'); }
+  const c = E.rewind(E.setProcess(st, { do: 'remove', id: 'a2' }));
+  assert.deepEqual([c.date, c.now, E.byId(c.machines, 'a2'), c.machines.some(x => x.stop)], [st.start, E.rewind(E.sample('2026-12-25')).now, undefined, true]);
+  E.readBackup(E.makeBackup(c));
+});
 test('時間だけ最初に戻す：見本のままなら、作り直した見本と同じになる', () => {
   // seq は、番号を使い回さないために進んだまま残す
   const strip = ({ sid, icsId, seq, ...x }) => JSON.parse(JSON.stringify(x));

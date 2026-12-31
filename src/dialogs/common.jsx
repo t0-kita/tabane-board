@@ -24,7 +24,7 @@ export function AskDialog({ text: [title, body, yes, danger], run }) {
 // 書類を画面で見せる。ここから印刷もできる
 export function PaperDialog() {
   const { st, tour, paper } = useApp(), box = useRef(null);
-  const done = paper.shipped ? `✓ ${E.byId(st.sites, paper.id).name}を出荷しました。納品書ができました。` : '';
+  const done = paper.shipped ? `✓ ${nS(E.byId(st.sites, paper.id))}を出荷しました。納品書ができました。` : '';
   const why = EMB ? 'この表示では印刷できません。パソコンに保存したタバネを開くと印刷できます。' : tour ? '体験中は、印刷せずに画面で見せています。' : '';
   useEffect(() => { box.current.parentElement.scrollTop = 0; }, []);
   return (

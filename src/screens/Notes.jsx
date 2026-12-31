@@ -46,10 +46,10 @@ export default function Notes() {
                   <td>{n.client || '未定'}</td>
                   <td className="n">{num(n.kg)}kg</td>
                   <td className="n">
-                    <button onClick={() => showPaper({ kind: 'note', id: s.id })} aria-label={`${s.name}の${NOTE}`}>
+                    <button onClick={() => showPaper({ kind: 'note', id: s.id })} aria-label={`${nS(s)}の${NOTE}`}>
                       {NOTE}
                     </button>{' '}
-                    <button onClick={() => openDlg('trace', { jobs: st.jobs.filter(j => j.siteId === s.id && j.count).map(j => j.id) })} aria-label={`${s.name}の束をたどる`}>束をたどる</button>
+                    <button onClick={() => openDlg('trace', { jobs: st.jobs.filter(j => j.siteId === s.id && j.count).map(j => j.id) })} aria-label={`${nS(s)}の束をたどる`}>束をたどる</button>
                   </td>
                 </tr>
               );

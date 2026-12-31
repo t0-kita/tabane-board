@@ -1232,7 +1232,7 @@
   }
   // 請求書に添える、元の見積の番号と、加工品のほかに含むもの（運賃など）。受注のあとで売値を変えた現場と、見積と別の会社あての請求には付けない
   function quoteRef(st, s) {
-    const q = st.quotes.find(q => q.state === 'won' && groupOf(st, s).some(x => x.id === q.site)), p = s.sell;
+    const q = st.quotes.find(q => q.state === 'won' && q.site === groupId(s)), p = s.sell;
     if (!q || !p || q.client !== s.client || p.v !== (p.kind === 'ton' ? q.sell.v : q.sum) || (p.kind === 'ton' && q.sell.kind !== 'ton')) return {};
     return { quote: q.no, ...(q.extras.length && { incl: q.extras.map(x => x.name).join('・') }) };
   }
@@ -1534,7 +1534,7 @@
       if (x) throw new Error(`${x.tag}は、もう積んであります。降ろしてから分けてください。`);
       if (l.length < all.length && started(st, j) && !jobDone(j)) throw new Error(`${tagNo(j)}は加工の途中なので、束を分けられません。全部を移すか、終わってから分けてください。`);
     }
-    const whole = pick.length === jobs.length && pick.every(x => x.l.length === x.all.length), g = groupOf(st, site);
+    const live = jobs.filter(j => j.count), whole = pick.length === live.length && pick.every(x => x.l.length === x.all.length), g = groupOf(st, site);
     let dest = to ? g.find(x => x.id === to && x !== site && !x.shippedAt) : null;
     if (to && !dest) throw new Error('移す先の回が見つかりません。');
     if (!to) {
@@ -1568,7 +1568,9 @@
       if (!started(st, x)) requeue(st, x.id);
       if (x.nos) rejoin(st, x);
     }
-    if (whole) {
+    if (whole) { // 元の回は無くなるので、要らなくなって0本の加工（かかった額が残る）と設計変更の記録も、移した先へ付け替える
+      for (const j of jobs) j.siteId = dest.id;
+      for (const r of st.revs) if (r.site === id) r.site = dest.id;
       st.sites = st.sites.filter(x => x !== site);
       st.runs = st.runs.map(r => ({ ...r, sites: r.sites.filter(x => x !== id) })).filter(r => r.sites.length);
     }
@@ -2274,6 +2276,7 @@
     st.own.reg ??= ''; st.own.bank ??= ''; // 登録番号と振込先（請求書）
     st.bills ||= [];
     st.revs ||= []; // 設計変更の記録
+    for (const r of st.revs) if (!byId(st.sites, r.site)) r.site = st.sites.find(s => groupId(s) === r.group)?.id ?? r.site; // 前の版で、無くなった回を指したままの記録を直す
     st.replies ||= []; for (const r of st.replies) r.agree ??= []; st.replyOk ||= {}; // 納期回答書と、「この日で出してよい」の確認
     for (const c of st.clients) c.slack ??= SLACK;
     for (const b of st.bills) { b.pays ??= []; for (const x of b.pays) { x.cut ??= 0; x.why ??= ''; } }
@@ -3151,7 +3154,7 @@
     advance(st, min(80));
     if (has('a2')) stop(st, 'a2', '材料の絡み');
     advance(st, min(14));
-    resume(st, 'a2');
+    if (has('a2')) resume(st, 'a2');
     advance(st, min(26));
     if (has('b1')) stop(st, 'b1', '部品の交換');
     advance(st, min(12));
@@ -3190,7 +3193,7 @@
     for (const s of old) if (!s.off && !c.stock.some(x => x.dia === s.dia && x.len === s.len && x.g === s.g)) c.stock.push({ ...s, qty: 0, at: {} });
     for (const s of c.sites) {
       // 出荷した時に写した出荷先の単価は消す（現場だけに決めた売値は残す）
-      if (s.shippedAt && s.sell?.kind === 'ton' && s.sell.v === byId(c.clients, s.client)?.price && !c.quotes.some(q => q.site === s.id)) s.sell = null; // 見積から受注した現場の売値は、見積で決めたものなので残す
+      if (s.shippedAt && s.sell?.kind === 'ton' && s.sell.v === byId(c.clients, s.client)?.price && !c.quotes.some(q => q.site === groupId(s))) s.sell = null; // 見積から受注した現場の売値は、見積で決めたものなので残す
       Object.assign(s, { shippedAt: null, load: {}, trip: 1, note: null });
       for (const k of ['shippedOn', 'billed', 'noBill', 'cost']) delete s[k];
     }

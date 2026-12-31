@@ -152,7 +152,7 @@ function Note({ id }) {
 
 function Order({ no }) {
   const p = app.st.pos.find(x => x.no === no),
-    kg = o => ((o.qty * o.len) / 1000) * E.WEIGHT[o.dia],
+    kg10 = o => Math.round(((o.qty * o.len) / 100) * E.WEIGHT[o.dia]), // 0.1kg単位。行ごとに丸めてから足すので、各行を足すと合計になる
     sum = poSum(p.items);
   return (
     <section>
@@ -207,7 +207,7 @@ function Order({ no }) {
               </td>
               <td className="n">{o.len / 1000}</td>
               <td className="n">{num(o.qty)}</td>
-              <td className="n">{num(kg(o), 1)}</td>
+              <td className="n">{num(kg10(o) / 10, 1)}</td>
               <td className="n">{o.price == null ? '未定' : num(o.price)}</td>
               <td className="n">{o.price == null ? '未定' : num(E.orderYen(o))}</td>
               <td>{o.due ? md(o.due) + '（' + youbi(o.due) + '）' : '未定'}</td>
@@ -218,7 +218,7 @@ function Order({ no }) {
             <td className="n">
               <b>
                 {num(
-                  p.items.reduce((a, o) => a + kg(o), 0),
+                  p.items.reduce((a, o) => a + kg10(o), 0) / 10,
                   1,
                 )}
               </b>

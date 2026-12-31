@@ -12,7 +12,7 @@ const byDay = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 export const billRows = (st, month) => [['請求日', '請求書番号', '出荷先', '支払期限', '税抜き金額', '消費税率', '消費税額', '請求額', '入金額', '振込手数料', 'そのほかの差し引き', '残り', '状態', '取り消した日'], ...st.bills.filter(b => b.date.startsWith(month)).map(b => {
   const sum = k => b.pays.reduce((a, x) => a + x[k], 0), left = E.owed(b);
   if (b.off) return [b.date, b.no, b.to, b.due, '', '', '', '', '', '', '', '', '取り消し', b.offOn || ''];
-  return [b.date, b.no, b.to, b.due, b.sum, b.rate + '%', b.tax, b.total, sum('yen'), sum('fee'), sum('cut'), left, !left ? '入金ずみ' : E.isLate(st, b) ? '期限すぎ' : b.pays.length ? '一部入金' : '入金待ち', ''];
+  return [b.date, b.no, b.to, b.due, b.sum, b.rate + '%', b.tax, b.total, sum('yen'), sum('fee'), sum('cut'), left, !left ? '入金済み' : E.isLate(st, b) ? '期限過ぎ' : b.pays.length ? '一部入金' : '入金待ち', ''];
 }).sort(byDay)];
 export const payRows = (st, month) => [['入金日', '請求書番号', '出荷先', '入金額', '振込手数料', 'そのほかの差し引き', '差し引きの理由'], ...st.bills.flatMap(b => b.pays.filter(x => x.d.startsWith(month)).map(x => [x.d, b.no, b.to, x.yen, x.fee, x.cut, x.why])).sort(byDay)];
 // Excelで文字化けしないよう、先頭に印（BOM）を付ける。ファイルを保存できない表示ではコピーにする

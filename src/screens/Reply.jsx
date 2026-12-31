@@ -35,7 +35,7 @@ export default function Reply() {
   const todo = G.filter(p => !p.prev).length, L = [...st.replies].reverse();
   return (
     <>
-      <h1>{todo ? `まだ納期を回答していない現場が${todo}件あります` : G.length ? 'これから出荷する現場は、すべて回答ずみです' : 'これから出荷する現場はありません'}</h1>
+      <h1>{todo ? `まだ納期を回答していない現場が${todo}件あります` : G.length ? 'これから出荷する現場は、すべて回答済みです' : 'これから出荷する現場はありません'}</h1>
       {G.length ? (
         <ul className="ll">
           {G.map(p => {

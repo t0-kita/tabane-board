@@ -142,7 +142,7 @@
   }
 
   function issue(st, job) {
-    const redo = !!job.issued, n = redo ? job.more : job.count; // 出庫ずみなら、不良の作り直しに足す分
+    const redo = !!job.issued, n = redo ? job.more : job.count; // 出庫済みなら、不良の作り直しに足す分
     // 見込みの計算では、材料が増えるまで、足りなかった加工を調べ直さない
     const k = st.ix && job.dia + job.g;
     if (k && st.lack.get(job.id) === (st.gain[k] || 0)) return false;
@@ -1272,7 +1272,7 @@
     return { to: nos.map(no => ({ no, to: st.bills.find(x => x.no === no).to, n: l.filter(s => s.billed?.no === no).length })), stop: l.filter(s => s.noBill).map(s => s.id), left: l.filter(s => !s.billed && !s.noBill).length };
   }
   function billAgain(st, ids) { for (const s of st.sites) if (ids.includes(s.id)) delete s.noBill; }
-  // stop＝もう請求しない出荷のid（ほかで請求ずみのときなど）
+  // stop＝もう請求しない出荷のid（ほかで請求済みのときなど）
   function cancelBill(st, no, why, memo = '', stop = []) {
     const b = st.bills.find(b => b.no === no);
     if (b.off) throw new Error('この請求書は、もう取り消しています。');
@@ -3417,7 +3417,7 @@
     const k = Object.keys(n);
     return k.length ? k.map(x => `${x} ${n[x]}台`).join('、') + (l.length > k.reduce((a, x) => a + n[x], 0) ? `（${l.length}便）` : '') : '';
   }
-  // いま回答するとしたら、どうなるか。need＝人の確認が要る、ok＝確認ずみ、sig＝何を確かめたか（変われば、確かめ直し）
+  // いま回答するとしたら、どうなるか。need＝人の確認が要る、ok＝確認済み、sig＝何を確かめたか（変われば、確かめ直し）
   // fast＝余裕を足さず、一番早い日で答える回（人が選ぶ。確認が要る）
   function replyPlan(st, group, x = replyCtx(st), fast = st.replyOk[group]?.fast || []) {
     const sites = st.sites.filter(s => groupId(s) === group && st.jobs.some(j => j.siteId === s.id)).sort((a, b) => dueAt(st, a) - dueAt(st, b) || (a.id < b.id ? -1 : 1)), prev = lastReply(st, group), c = byId(st.clients, sites[0]?.client), many = sites.length > 1;

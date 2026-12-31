@@ -190,7 +190,7 @@ export default function Process() {
       </p>
       {st.first.on && (
         <p>
-          <label className="il"><input type="checkbox" checked={st.first.auto} onChange={e => setProcToast({ do: 'first', key: 'auto', value: e.target.checked }, e.target.checked ? '見本の時計では、自動で確認ずみにします' : '押すまで、加工を始めません')} /> 見本の時計では、自動で確認ずみにする</label>
+          <label className="il"><input type="checkbox" checked={st.first.auto} onChange={e => setProcToast({ do: 'first', key: 'auto', value: e.target.checked }, e.target.checked ? '見本の時計では、自動で確認済みにします' : '押すまで、加工を始めません')} /> 見本の時計では、自動で確認済みにする</label>
         </p>
       )}
       <p className="sub">確認の時間は、段取りに{E.FIRST / 60}分（仮の値）足して計算します。次に始める加工から変わります。{plc ? 'PLCにつないだ機械は待たせられないので、確認の記録だけを残します。' : ''}</p>

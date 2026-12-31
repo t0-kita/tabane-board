@@ -235,7 +235,7 @@ export default function Bills() {
                       ''
                     ) : b.pays.length ? (
                       <button className="lk" onClick={() => openDlg('pay', { no: b.no })} aria-label={`${b.no}の入金の記録を見る`}>
-                        {E.owed(b) ? `一部入金、残り ${yenR(E.owed(b))}` : `${md(b.pays.at(-1).d)}に入金ずみ`}
+                        {E.owed(b) ? `一部入金、残り ${yenR(E.owed(b))}` : `${md(b.pays.at(-1).d)}に入金済み`}
                       </button>
                     ) : (
                       '入金待ち'

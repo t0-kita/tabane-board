@@ -2197,7 +2197,7 @@ test('取り消した請求書：出荷ごとに直前の番号へ差し替え�
   const st = E.sample('2026-12-25'), o = { date: '2026-12-31', due: '2027-01-31' };
   for (const id of ['s1', 's3']) { const s = E.byId(st.sites, id); s.shippedAt = 40000; s.shippedOn = st.date; }
   const first = E.makeBill(st, 'k1', { ...o, sites: ['s1', 's3'] });
-  assert.throws(() => E.setBillTo(st, 's1', 'k2'), /選んで/); // 請求ずみは変えられない
+  assert.throws(() => E.setBillTo(st, 's1', 'k2'), /選んで/); // 請求済みは変えられない
   E.cancelBill(st, first.no, '宛先のまちがい');
   assert.deepEqual(E.makeBill(st, 'k1', { ...o, sites: ['s1'] }).re, [first.no]);
   E.setBillTo(st, 's3', 'k2');

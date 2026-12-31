@@ -317,7 +317,7 @@ export function BillNgDialog({ no }) {
         {has && <fieldset>
           {its.length > 1 && <legend>もう請求しない出荷</legend>}
           {its.map(x => <label key={x.site} className="ck2"><input type="checkbox" checked={f.stop.includes(x.site)} onChange={e => change({ stop: e.target.checked ? [...f.stop, x.site] : f.stop.filter(i => i !== x.site) })} /><span>{its.length > 1 ? <>{x.name}<br /><span className="sub">{md(x.d)} 出荷、{yenR(x.yen)}</span></> : 'この出荷は、もう請求しない'}</span></label>)}
-          <p className="sub">ほかで請求ずみのときなどに選びます（あとで戻せます）。選ばなければ、「まだ請求していない」に戻ります。</p>
+          <p className="sub">ほかで請求済みのときなどに選びます（あとで戻せます）。選ばなければ、「まだ請求していない」に戻ります。</p>
         </fieldset>}
         <Err>{er}</Err>
         <div className="row"><button className="del">請求書を取り消す</button><button type="button" onClick={() => closeDlg('billNg')}>やめる</button></div>

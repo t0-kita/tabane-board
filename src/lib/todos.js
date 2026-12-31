@@ -103,7 +103,7 @@ export function todos(S) {
         const s = !y.done && E.byId(st.sites, y.site);
         if (s && !s.shippedAt && s.date < y.ans.d)
           T.push({
-            t: `${nS(s)}は、${md(y.ans.d)}の出荷で回答ずみです`,
+            t: `${nS(s)}は、${md(y.ans.d)}の出荷で回答済みです`,
             s: `工場の予定は${md(s.date)}のままです。お客様と話がついたら、出荷日を変えてください。変えるまでは、元の日で計画します`,
             b: '出荷日を変える',
             do: () => openDlg('agree', { id: r.group, site: y.site }),

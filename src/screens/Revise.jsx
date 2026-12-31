@@ -254,7 +254,7 @@ function Effect({ k, d, site, ch }) {
           <ul className="rks">{k.others.map(x => <li key={x.id} className={x.late || x.now === null ? 'bad' : undefined}>{name(x.id)}　{tell(x)}{x.late && '（出荷に遅れます）'}</li>)}</ul>
         </Details>
       )}
-      {print.length > 0 && <p>印刷ずみの絵符の出し直しが要ります：{print.map(x => x.tag).join('、')}</p>}
+      {print.length > 0 && <p>印刷済みの絵符の出し直しが要ります：{print.map(x => x.tag).join('、')}</p>}
       {drop.length > 0 && <p>捨てる絵符があります：{drop.map(x => x.tag).join('、')}</p>}
       {k.miss.length > 0 && <p className="sub">{k.miss.join('、')}の単価が未登録なので、粗利に入っていません。</p>}
       {tm.on && <p className="sub">確定すると、Teamsの予定表も書き換わります。</p>}

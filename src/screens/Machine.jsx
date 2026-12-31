@@ -138,7 +138,7 @@ export default function Machine() {
         <div className="row" style={{ marginTop: 16 }}>
           <button className="go" onClick={() => tryToast(c => E.okFirst(c, mid, !!plc), `${m.name}の初品を確認しました`)}>初品確認OK</button>
           <button onClick={() => openDlg('defect', { id: j.id, mid, at: 'first' })}>初品がだめ</button>
-          <span className="sub">{plc ? 'PLCにつないだ機械は、画面からは確認を待たせられません。確認の記録だけを残します。' : `${redoFirst(m) ? '直した1本ができたら、もう一度、' : '最初の1本の'}寸法と角度を確かめてください。${st.first.auto ? '見本の時計では、自動で確認ずみになります。' : '押すまで、加工は始まりません。'}`}</span>
+          <span className="sub">{plc ? 'PLCにつないだ機械は、画面からは確認を待たせられません。確認の記録だけを残します。' : `${redoFirst(m) ? '直した1本ができたら、もう一度、' : '最初の1本の'}寸法と角度を確かめてください。${st.first.auto ? '見本の時計では、自動で確認済みになります。' : '押すまで、加工は始まりません。'}`}</span>
         </div>
       ) : null}
       {j && step.done > 0 ? <div className="row"><button onClick={() => openDlg('defect', { id: j.id, mid })}>不良を記録する</button></div> : null}

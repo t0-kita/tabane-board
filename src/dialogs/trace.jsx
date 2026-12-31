@@ -44,7 +44,7 @@ function Body({ job, tag }) {
         {t.steps.map(s => (
           <li key={s.m.id}>
             <div><b>{s.m.name}</b>{s.ops.length > 0 && `　${s.ops.map(x => x + 'さん').join('、')}`}<br /><span className="sub">{s.from ? `${md(s.from.d)} ${hm(s.from.t)}〜${s.to.d === s.from.d ? '' : md(s.to.d) + ' '}${hm(s.to.t)}` : s.done ? '時刻の記録はありません' : 'まだ始めていません'}</span></div>
-            {s.m.kind !== 'hand' && (st.first.on || s.first) && (s.from || s.done > 0) && <div className="n sub">初品の確認<br />{!s.first ? '確認の記録なし' : s.first.auto ? `${md(s.first.d)} ${hm(s.first.t)} 自動で確認ずみ` : `${md(s.first.d)} ${hm(s.first.t)}${s.first.op ? ` ${s.first.op}さん` : ''}`}</div>}
+            {s.m.kind !== 'hand' && (st.first.on || s.first) && (s.from || s.done > 0) && <div className="n sub">初品の確認<br />{!s.first ? '確認の記録なし' : s.first.auto ? `${md(s.first.d)} ${hm(s.first.t)} 自動で確認済み` : `${md(s.first.d)} ${hm(s.first.t)}${s.first.op ? ` ${s.first.op}さん` : ''}`}</div>}
           </li>
         ))}
       </ul>

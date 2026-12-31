@@ -18,7 +18,7 @@ export function Flow() {
     ['stock', '材料', sh ? <span className="bad">{sh}種類<wbr />不足</span> : '不足なし'],
     ['machine', '加工', `${J.filter(E.jobDone).length}/${J.length}件`],
     ['cars', '出荷', `${S.filter(s => s.shippedAt).length}/${S.length}現場`],
-    ['bills', '請求', od ? <span className="bad">{od}件 期限すぎ</span> : ub ? `${ub}件 未請求` : up ? `${up}件 入金待ち` : '残りなし'],
+    ['bills', '請求', od ? <span className="bad">{od}件 期限過ぎ</span> : ub ? `${ub}件 未請求` : up ? `${up}件 入金待ち` : '残りなし'],
   ];
   return (
     <div id="flow" className="w" role="navigation" aria-label="見積から請求までの、いまの進み">
